@@ -38,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,10 +56,10 @@ import com.pokecollector.app.domain.model.WishlistEntry
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-private val CollectorNavy = Color(0xFF101827)
-private val CollectorPanel = Color(0xFF1B2638)
-private val CollectorAccent = Color(0xFF8B7CFF)
-private val CollectorMuted = Color(0xFFAAB5C6)
+private val CollectorNavy = Color(0xFF080A14)
+private val CollectorPanel = Color(0xFF121629)
+private val CollectorAccent = Color(0xFF956BFF)
+private val CollectorMuted = Color(0xFFAAB3C8)
 
 class MainActivity : ComponentActivity() {
     private lateinit var repository: CollectorRepository
@@ -137,15 +138,41 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
             modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("POKÉCOLLECTOR", color = CollectorAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text("Jouw collectie.", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                Text("Elke kaart op de juiste plek.", color = CollectorMuted, fontSize = 14.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("POKÉCOLLECTOR", color = CollectorAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("COLLECTOR EDITION", color = CollectorMuted, fontSize = 9.sp, letterSpacing = 1.8.sp)
+                }
+                Text("●  PRIVÉCOLLECTIE", color = Color(0xFF55D6A5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                SummaryTile("KAARTEN", totalCards.toString(), Modifier.weight(1f))
-                SummaryTile("SETS", uniqueSets.toString(), Modifier.weight(1f))
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(listOf(Color(0xFF292052), Color(0xFF14243B), Color(0xFF101827))),
+                        RoundedCornerShape(24.dp)
+                    )
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("COLLECTOR DASHBOARD", color = Color(0xFFB9ADFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+                Text("Jouw collectie.\nJouw verzameling.", color = Color.White, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Elke kaart, print en set overzichtelijk bij elkaar.", color = Color(0xFFD0D5E4), fontSize = 12.sp)
+                Text("VERZAMEL  •  ONTDEK  •  BEHEER", color = Color(0xFF9B8CFF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    SummaryTile("KAARTEN IN COLLECTIE", totalCards.toString(), Modifier.weight(1f))
+                    SummaryTile("SETS VERZAMELD", uniqueSets.toString(), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    SummaryTile("VERLANGLIJST", wishlist.size.toString(), Modifier.weight(1f))
+                    SummaryTile("UNIEKE PRINTS", printings.size.toString(), Modifier.weight(1f))
+                }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
