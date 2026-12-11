@@ -47,6 +47,42 @@ class TcgDexCatalogSource {
             }
         }
 
+    suspend fun fetchCardsForSet(languageCode: String, setId: String): List<CatalogCardEntity> =
+        withContext(Dispatchers.IO) {
+            val encodedSetId = java.net.URLEncoder.encode(setId, "UTF-8").replace("+", "%20")
+            val url = URL("https://api.tcgdex.net/v2/$languageCode/sets/$encodedSetId")
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 25_000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "PokeCollector-Android")
+            }
+            try {
+                if (connection.responseCode !in 200..299) {
+                    throw IllegalStateException("TCGdex gaf HTTP ${connection.responseCode}")
+                }
+                val payload = connection.inputStream.bufferedReader().use { it.readText() }
+                val cards = JSONObject(payload).optJSONArray("cards") ?: JSONArray()
+                buildList {
+                    for (index in 0 until cards.length()) {
+                        val item = cards.getJSONObject(index)
+                        val cardId = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+                        add(CatalogCardEntity(
+                            languageCode = languageCode,
+                            cardId = cardId,
+                            setId = setId,
+                            localId = item.optString("localId"),
+                            name = item.optString("name", cardId),
+                            imageUrl = item.optString("image").takeIf { it.isNotBlank() && it != "null" }
+                        ))
+                    }
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
+
     private fun JSONObject.nullableInt(key: String): Int? =
         if (has(key) && !isNull(key)) optInt(key).takeIf { it >= 0 } else null
 }
