@@ -256,7 +256,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     },
                     enabled = !catalogSyncing,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (catalogSyncing) "Bezig met synchroniseren…" else "Synchroniseer alle 18 TCGdex-taalcatalogi") }
+                ) { Text(if (catalogSyncing) "Bezig met synchroniseren…" else "Synchroniseer alle ondersteunde TCGdex-taal- en regiocatalogi") }
                 if (catalogMessage.isNotBlank()) Text(catalogMessage, color = CollectorMuted, fontSize = 12.sp)
                 if (catalogSets.isEmpty()) {
                     Text("Nog geen catalogusdata. Synchroniseer om beschikbare sets op te halen.", color = CollectorMuted, fontSize = 13.sp)
@@ -291,11 +291,17 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                             }
                         }
                     }
-                    val selectedCards = catalogCards.filter { it.languageCode == selectedCatalogLanguageCode && it.setId == selectedCatalogSetId }
+                    val selectedCards = catalogCards.filter { card ->
+                        card.languageCode == selectedCatalogLanguageCode && card.setId == selectedCatalogSetId &&
+                            (searchQuery.isBlank() || card.name.contains(searchQuery.trim(), ignoreCase = true) ||
+                                card.localId.contains(searchQuery.trim(), ignoreCase = true) ||
+                                card.cardId.contains(searchQuery.trim(), ignoreCase = true))
+                    }
                     if (selectedCatalogSetId != null) {
                         Text("KAARTEN IN GESELECTEERDE SET", color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         if (selectedCards.isEmpty()) {
-                            Text("Nog geen kaarten geladen voor deze set.", color = CollectorMuted, fontSize = 12.sp)
+                            Text(if (catalogCards.any { it.languageCode == selectedCatalogLanguageCode && it.setId == selectedCatalogSetId })
+                                "Geen kaarten gevonden voor deze zoekopdracht." else "Nog geen kaarten geladen voor deze set.", color = CollectorMuted, fontSize = 12.sp)
                         } else {
                             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(selectedCards, key = { it.languageCode + "-" + it.cardId }) { card ->
