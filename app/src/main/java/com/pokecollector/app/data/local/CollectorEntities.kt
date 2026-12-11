@@ -46,5 +46,10 @@ data class MarketPriceEntity(
     val currencyCode: String,
     val source: String,
     val observedAtEpochMillis: Long,
-    val condition: CardCondition?
+    val condition: CardCondition?,
+    val variant: String = "MARKET",
+    val basis: String = "ASKING",
+    val locale: String? = null,
+    val printingVariant: String? = null,
+    val sampleCount: Int? = null
 )
