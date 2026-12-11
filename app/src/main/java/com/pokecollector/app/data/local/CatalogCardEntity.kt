@@ -9,5 +9,12 @@ data class CatalogCardEntity(
     val setId: String,
     val localId: String,
     val name: String,
-    val imageUrl: String?
+    val imageUrl: String?,
+    val category: String? = null,
+    val rarity: String? = null,
+    val hp: String? = null,
+    val types: String? = null,
+    val illustrator: String? = null,
+    val stage: String? = null,
+    val suffix: String? = null
 )
