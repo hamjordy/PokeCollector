@@ -1,0 +1,53 @@
+package com.pokecollector.app.domain.model
+
+/**
+ * Pure domain calculations; price observations are kept separate from card
+ * identity so the UI can always show where and when a value was observed.
+ */
+data class MarketPriceObservation(
+    val printingId: String,
+    val amount: Double,
+    val currencyCode: String,
+    val source: String,
+    val observedAtEpochMillis: Long,
+    val condition: CardCondition? = null
+) {
+    init {
+        require(printingId.isNotBlank())
+        require(amount >= 0.0)
+        require(currencyCode.matches(Regex("[A-Z]{3}")))
+        require(source.isNotBlank())
+        require(observedAtEpochMillis >= 0L)
+    }
+}
+
+object CollectionCalculator {
+    fun overview(
+        copies: List<CollectionCopy>,
+        wishlist: List<WishlistEntry>,
+        prices: List<MarketPriceObservation>,
+        currencyCode: String = "EUR"
+    ): CollectionOverview {
+        require(currencyCode.matches(Regex("[A-Z]{3}")))
+
+        val matchingPrices = prices
+            .filter { it.currencyCode == currencyCode }
+            .groupBy { it.printingId }
+            .mapValues { (_, observations) ->
+                observations.maxByOrNull { it.observedAtEpochMillis }!!.amount
+            }
+
+        val totalValue = copies.sumOf { copy ->
+            (matchingPrices[copy.printingId] ?: 0.0) * copy.quantity
+        }
+
+        return CollectionOverview(
+            totalCards = copies.sumOf { it.quantity },
+            uniquePrintings = copies.map { it.printingId }.distinct().size,
+            favoritePrintings = copies.filter { it.isFavorite }.map { it.printingId }.distinct().size,
+            wishlistEntries = wishlist.size,
+            estimatedMarketValue = if (matchingPrices.isEmpty()) null else totalValue,
+            currencyCode = currencyCode
+        )
+    }
+}
