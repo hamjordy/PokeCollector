@@ -109,6 +109,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     var catalogSyncing by rememberSaveable { mutableStateOf(false) }
     var catalogMessage by rememberSaveable { mutableStateOf("") }
     var selectedCatalogSetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedCatalogLanguageCode by rememberSaveable { mutableStateOf("en") }
 
     val filteredCopies = remember(copies, printings, searchQuery, filterMode, sortMode) {
         val matching = copies.filter { copy ->
@@ -196,11 +197,18 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     onClick = {
                         scope.launch {
                             catalogSyncing = true
-                            catalogMessage = "Catalogus ophalen bij TCGdex…"
+                            catalogMessage = "Setcatalogi in alle ondersteunde talen ophalen…"
                             try {
-                                val fetched = TcgDexCatalogSource().fetchSets("en")
-                                catalogDao.upsertAll(fetched)
-                                catalogMessage = fetched.size.toString() + " Engelse sets lokaal opgeslagen."
+                                val result = TcgDexCatalogSource().fetchSetsForAllLanguages()
+                                catalogDao.upsertAll(result.setsByLanguage.values.flatten())
+                                val totalSets = result.setsByLanguage.values.sumOf { it.size }
+                                val populated = result.setsByLanguage.filterValues { it.isNotEmpty() }.keys
+                                val empty = result.setsByLanguage.filterValues { it.isEmpty() }.keys
+                                catalogMessage = buildString {
+                                    append("$totalSets sets bijgewerkt in ${populated.size} talen: ${populated.joinToString()}.")
+                                    if (empty.isNotEmpty()) append(" Geen setdata: ${empty.joinToString()}.")
+                                    if (result.errorsByLanguage.isNotEmpty()) append(" Fouten: " + result.errorsByLanguage.keys.joinToString() + ".")
+                                }
                             } catch (error: Exception) {
                                 catalogMessage = "Synchronisatie mislukt: " + (error.message ?: "onbekende fout")
                             } finally {
@@ -210,7 +218,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     },
                     enabled = !catalogSyncing,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (catalogSyncing) "Bezig met synchroniseren…" else "Synchroniseer Engelse setcatalogus") }
+                ) { Text(if (catalogSyncing) "Bezig met synchroniseren…" else "Synchroniseer alle TCGdex-talen") }
                 if (catalogMessage.isNotBlank()) Text(catalogMessage, color = CollectorMuted, fontSize = 12.sp)
                 if (catalogSets.isEmpty()) {
                     Text("Nog geen catalogusdata. Synchroniseer om beschikbare sets op te halen.", color = CollectorMuted, fontSize = 13.sp)
@@ -222,10 +230,11 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                 Text("TCGdex • " + set.setId + " • " + set.languageCode.uppercase(), color = CollectorMuted, fontSize = 11.sp)
                                 Text("Kaarten: " + (set.totalCardCount?.toString() ?: set.officialCardCount?.toString() ?: "onbekend") + " • Release: " + (set.releaseDate ?: "onbekend"), color = CollectorMuted, fontSize = 12.sp)
                                 val cachedCount = catalogCards.count { it.languageCode == set.languageCode && it.setId == set.setId }
-                                Text("Lokaal opgeslagen: $cachedCount kaarten", color = CollectorMuted, fontSize = 11.sp)
+                                Text("Lokaal opgeslagen: $cachedCount kaarten • Taal: ${set.languageCode.uppercase()}", color = CollectorMuted, fontSize = 11.sp)
                                 TextButton(onClick = {
                                     scope.launch {
                                         selectedCatalogSetId = set.setId
+                                        selectedCatalogLanguageCode = set.languageCode
                                         catalogMessage = "Kaarten van ${set.name} ophalen…"
                                         try {
                                             val cards = TcgDexCatalogSource().fetchCardsForSet(set.languageCode, set.setId)
@@ -239,7 +248,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                             }
                         }
                     }
-                    val selectedCards = catalogCards.filter { it.languageCode == "en" && it.setId == selectedCatalogSetId }
+                    val selectedCards = catalogCards.filter { it.languageCode == selectedCatalogLanguageCode && it.setId == selectedCatalogSetId }
                     if (selectedCatalogSetId != null) {
                         Text("KAARTEN IN GESELECTEERDE SET", color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         if (selectedCards.isEmpty()) {
