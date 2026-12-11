@@ -1,0 +1,36 @@
+package com.pokecollector.app.scanner
+
+/**
+ * Stable boundary around the recognition engine. CardCorpus integration will
+ * implement this contract after Android runtime and licence validation.
+ */
+interface CardScanner {
+    suspend fun scan(image: CapturedCardImage): ScanResult
+}
+
+data class CapturedCardImage(
+    val bytes: ByteArray,
+    val mimeType: String = "image/jpeg"
+)
+
+data class ScanResult(
+    val candidates: List<CardCandidate>,
+    val requiresUserConfirmation: Boolean,
+    val diagnosticMessage: String? = null
+)
+
+data class CardCandidate(
+    val printingId: String,
+    val displayName: String,
+    val languageCode: String?,
+    val confidence: Float,
+    val evidence: Set<MatchEvidence>
+) {
+    init {
+        require(confidence in 0f..1f) { "Confidence must be between 0 and 1." }
+    }
+}
+
+enum class MatchEvidence {
+    VISUAL_SIMILARITY, COLLECTOR_NUMBER, OCR_TEXT, LANGUAGE, SET_SYMBOL, PRINT_VARIANT
+}
