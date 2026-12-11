@@ -64,6 +64,15 @@ private val CollectorPanel = Color(0xFF121629)
 private val CollectorAccent = Color(0xFF956BFF)
 private val CollectorMuted = Color(0xFFAAB3C8)
 
+private data class SetSummary(
+    val name: String,
+    val ownedUnique: Int,
+    val copies: Int,
+    val languageCode: String?,
+    val expectedTotal: Int?,
+    val missing: Int?
+)
+
 class MainActivity : ComponentActivity() {
     private lateinit var repository: CollectorRepository
     private lateinit var catalogDao: com.pokecollector.app.data.local.CatalogSetDao
@@ -394,10 +403,23 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     }
                 }
             } else if (activeSection == "Sets") {
-                val setSummaries = printings.groupBy { it.setId }.map { (_, setPrintings) ->
+                val setSummaries = printings.groupBy { it.setId }.map { (setId, setPrintings) ->
                     val setCopies = copies.filter { copy -> setPrintings.any { it.id == copy.printingId } }
-                    Triple(setPrintings.first().setName, setPrintings.map { it.collectorNumber }.distinct().size, setCopies.sumOf { it.quantity })
-                }.sortedBy { it.first.lowercase() }
+                    val catalogSet = catalogSets.firstOrNull { setId == "${it.languageCode}:${it.setId}" }
+                    val expectedCards = catalogSet?.let { set ->
+                        catalogCards.filter { it.languageCode == set.languageCode && it.setId == set.setId }.distinctBy { it.localId }
+                    }.orEmpty()
+                    val ownedNumbers = setPrintings.map { it.collectorNumber }.toSet()
+                    val ownedInCatalog = expectedCards.count { it.localId in ownedNumbers }
+                    SetSummary(
+                        name = setPrintings.first().setName,
+                        ownedUnique = if (expectedCards.isNotEmpty()) ownedInCatalog else ownedNumbers.size,
+                        copies = setCopies.sumOf { it.quantity },
+                        languageCode = catalogSet?.languageCode,
+                        expectedTotal = expectedCards.size.takeIf { it > 0 },
+                        missing = expectedCards.size.minus(ownedInCatalog).takeIf { expectedCards.isNotEmpty() }
+                    )
+                }.sortedBy { it.name.lowercase() }
                 if (setSummaries.isEmpty()) {
                     Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(18.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Nog geen sets in je collectie.", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -405,12 +427,21 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(setSummaries, key = { it.first }) { summary ->
-                            Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(summary.first, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                Text("${summary.second} unieke kaartnummers geregistreerd", color = CollectorMuted, fontSize = 13.sp)
-                                Text("${summary.third} kaarten inclusief dubbele exemplaren", color = CollectorMuted, fontSize = 12.sp)
-                                Text("Setvolledigheid volgt na koppeling van de volledige setcatalogus.", color = CollectorAccent, fontSize = 11.sp)
+                        items(setSummaries, key = { it.name + (it.languageCode ?: "manual") }) { summary ->
+                            Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(summary.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                    summary.languageCode?.let { Text(it.uppercase(), color = Color(0xFFD8C17B), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                                }
+                                if (summary.expectedTotal != null && summary.missing != null) {
+                                    val percentage = (summary.ownedUnique * 100) / summary.expectedTotal
+                                    Text("$percentage% voltooid", color = CollectorAccent, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                    Text("${summary.ownedUnique} van ${summary.expectedTotal} verschillende cataloguskaarten • nog ${summary.missing} te verzamelen", color = CollectorMuted, fontSize = 12.sp)
+                                } else {
+                                    Text("${summary.ownedUnique} unieke kaartnummers geregistreerd", color = CollectorMuted, fontSize = 13.sp)
+                                    Text("Laad eerst de volledige kaartlijst van deze set in de catalogus om de voortgang betrouwbaar te berekenen.", color = CollectorAccent, fontSize = 11.sp)
+                                }
+                                Text("${summary.copies} kaarten inclusief dubbele exemplaren", color = CollectorMuted, fontSize = 12.sp)
                             }
                         }
                     }
