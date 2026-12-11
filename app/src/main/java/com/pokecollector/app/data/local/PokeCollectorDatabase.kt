@@ -6,7 +6,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [CardPrintingEntity::class, CollectionCopyEntity::class, WishlistEntryEntity::class, MarketPriceEntity::class, CatalogSetEntity::class, CatalogCardEntity::class], version = 4, exportSchema = true)
+@Database(entities = [CardPrintingEntity::class, CollectionCopyEntity::class, WishlistEntryEntity::class, MarketPriceEntity::class, CatalogSetEntity::class, CatalogCardEntity::class], version = 5, exportSchema = true)
 @TypeConverters(RoomConverters::class)
 abstract class PokeCollectorDatabase : RoomDatabase() {
     abstract fun collectorDao(): CollectorDao
@@ -14,6 +14,12 @@ abstract class PokeCollectorDatabase : RoomDatabase() {
     abstract fun catalogCardDao(): CatalogCardDao
 
     companion object {
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE catalog_cards ADD COLUMN variantsJson TEXT")
+            }
+        }
+
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE catalog_cards ADD COLUMN category TEXT")
