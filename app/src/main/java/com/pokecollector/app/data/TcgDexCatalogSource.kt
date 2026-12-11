@@ -9,7 +9,34 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+data class CatalogSetSyncResult(
+    val setsByLanguage: Map<String, List<CatalogSetEntity>>,
+    val errorsByLanguage: Map<String, String>
+)
+
 class TcgDexCatalogSource {
+    companion object {
+        // TCGdex accepts these official language/locale codes. Some currently have
+        // incomplete or empty datasets; the UI reports that instead of hiding it.
+        val supportedLanguageCodes = listOf(
+            "en", "fr", "es", "es-mx", "de", "it", "pt", "pt-br", "pt-pt",
+            "ja", "ko", "zh-tw", "zh-cn", "id", "th", "nl", "pl", "ru"
+        )
+    }
+
+    suspend fun fetchSetsForAllLanguages(): CatalogSetSyncResult {
+        val sets = linkedMapOf<String, List<CatalogSetEntity>>()
+        val errors = linkedMapOf<String, String>()
+        for (languageCode in supportedLanguageCodes) {
+            try {
+                sets[languageCode] = fetchSets(languageCode)
+            } catch (error: Exception) {
+                errors[languageCode] = error.message ?: "Onbekende fout"
+            }
+        }
+        return CatalogSetSyncResult(sets, errors)
+    }
+
     suspend fun fetchSets(languageCode: String = "en"): List<CatalogSetEntity> =
         withContext(Dispatchers.IO) {
             val url = URL("https://api.tcgdex.net/v2/$languageCode/sets")
