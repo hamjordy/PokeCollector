@@ -62,7 +62,7 @@ private val CollectorMuted = Color(0xFFAAB5C6)
 
 class MainActivity : ComponentActivity() {
     private lateinit var repository: CollectorRepository
-    private lateinit var catalogDao: com.pokecollector.app.data.local.CatalogSetDao
+    private lateinit var catalogDao: com.pokecollector.app.data.local.CatalogSetDao\n    private lateinit var catalogCardDao: com.pokecollector.app.data.local.CatalogCardDao
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,9 +70,9 @@ class MainActivity : ComponentActivity() {
             applicationContext,
             PokeCollectorDatabase::class.java,
             "pokecollector.db"
-        ).addMigrations(PokeCollectorDatabase.MIGRATION_1_2).build()
+        ).addMigrations(PokeCollectorDatabase.MIGRATION_1_2, PokeCollectorDatabase.MIGRATION_2_3).build()
         repository = CollectorRepository(database.collectorDao())
-        catalogDao = database.catalogSetDao()
+        catalogDao = database.catalogSetDao()\n        catalogCardDao = database.catalogCardDao()
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
@@ -83,18 +83,18 @@ class MainActivity : ComponentActivity() {
                 onBackground = Color.White,
                 onSurface = Color.White
             )) {
-                PokéCollectorHome(repository, catalogDao)
+                PokéCollectorHome(repository, catalogDao, catalogCardDao)
             }
         }
     }
 }
 
 @Composable
-private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.pokecollector.app.data.local.CatalogSetDao) {
+private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.pokecollector.app.data.local.CatalogSetDao, catalogCardDao: com.pokecollector.app.data.local.CatalogCardDao) {
     val copies by repository.collectionCopies.collectAsState(initial = emptyList())
     val printings by repository.printings.collectAsState(initial = emptyList())
     val wishlist by repository.wishlist.collectAsState(initial = emptyList())
-    val catalogSets by catalogDao.observeCatalogSets().collectAsState(initial = emptyList())
+    val catalogSets by catalogDao.observeCatalogSets().collectAsState(initial = emptyList())\n    val catalogCards by catalogCardDao.observeCatalogCards().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -104,7 +104,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     var filterMenuExpanded by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var catalogSyncing by rememberSaveable { mutableStateOf(false) }
-    var catalogMessage by rememberSaveable { mutableStateOf("") }
+    var catalogMessage by rememberSaveable { mutableStateOf("") }\n    var selectedCatalogSetId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val filteredCopies = remember(copies, printings, searchQuery, filterMode, sortMode) {
         val matching = copies.filter { copy ->
