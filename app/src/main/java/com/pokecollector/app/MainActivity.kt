@@ -138,7 +138,7 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("Collectie", "Verlanglijst").forEach { section ->
+                listOf("Collectie", "Sets", "Verlanglijst").forEach { section ->
                     if (activeSection == section) {
                         Button(onClick = { activeSection = section }, modifier = Modifier.weight(1f)) { Text(section) }
                     } else {
@@ -159,8 +159,8 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(if (activeSection == "Collectie") "JOUW VERZAMELING" else "JOUW VERLANGLIJST", color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                Text(if (activeSection == "Collectie") "${copies.size} vermeldingen" else "${wishlist.size} kaarten", color = CollectorMuted, fontSize = 11.sp)
+                Text(when (activeSection) { "Collectie" -> "JOUW VERZAMELING"; "Sets" -> "JOUW SETS"; else -> "JOUW VERLANGLIJST" }, color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text(when (activeSection) { "Collectie" -> "${copies.size} vermeldingen"; "Sets" -> "${printings.map { it.setId }.distinct().size} sets"; else -> "${wishlist.size} kaarten" }, color = CollectorMuted, fontSize = 11.sp)
             }
 
             if (activeSection == "Collectie") {
@@ -181,7 +181,29 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
             }
             }
 
-            if (activeSection == "Verlanglijst") {
+            if (activeSection == "Sets") {
+                val setSummaries = printings.groupBy { it.setId }.map { (_, setPrintings) ->
+                    val setCopies = copies.filter { copy -> setPrintings.any { it.id == copy.printingId } }
+                    Triple(setPrintings.first().setName, setPrintings.map { it.collectorNumber }.distinct().size, setCopies.sumOf { it.quantity })
+                }.sortedBy { it.first.lowercase() }
+                if (setSummaries.isEmpty()) {
+                    Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(18.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Nog geen sets in je collectie.", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Voeg kaarten toe om hier automatisch je sets te verzamelen.", color = CollectorMuted, fontSize = 13.sp)
+                    }
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(setSummaries, key = { it.first }) { summary ->
+                            Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(summary.first, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text("${summary.second} unieke kaartnummers geregistreerd", color = CollectorMuted, fontSize = 13.sp)
+                                Text("${summary.third} kaarten inclusief dubbele exemplaren", color = CollectorMuted, fontSize = 12.sp)
+                                Text("Setvolledigheid volgt na koppeling van de volledige setcatalogus.", color = CollectorAccent, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            } else if (activeSection == "Verlanglijst") {
                 if (wishlist.isEmpty()) {
                     Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(18.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Je verlanglijst is nog leeg.", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
