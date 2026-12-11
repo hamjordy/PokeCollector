@@ -211,7 +211,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                 if (catalogSets.isEmpty()) {
                     Text("Nog geen catalogusdata. Synchroniseer om beschikbare sets op te halen.", color = CollectorMuted, fontSize = 13.sp)
                 } else {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().weight(if (selectedCatalogSetId == null) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(catalogSets, key = { it.languageCode + "-" + it.setId }) { set ->
                             Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(set.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
