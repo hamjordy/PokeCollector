@@ -50,6 +50,7 @@ import com.pokecollector.app.domain.model.CardFinish
 import com.pokecollector.app.domain.model.CardEdition
 import com.pokecollector.app.domain.model.CardPrinting
 import com.pokecollector.app.domain.model.CollectionCopy
+import com.pokecollector.app.domain.model.WishlistEntry
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -89,11 +90,13 @@ class MainActivity : ComponentActivity() {
 private fun PokéCollectorHome(repository: CollectorRepository) {
     val copies by repository.collectionCopies.collectAsState(initial = emptyList())
     val printings by repository.printings.collectAsState(initial = emptyList())
+    val wishlist by repository.wishlist.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var filterMode by rememberSaveable { mutableStateOf("Alles") }
     var sortMode by rememberSaveable { mutableStateOf("Naam") }
+    var activeSection by rememberSaveable { mutableStateOf("Collectie") }
     var filterMenuExpanded by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
@@ -134,22 +137,35 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
                 SummaryTile("SETS", uniqueSets.toString(), Modifier.weight(1f))
             }
 
-            Button(
-                onClick = { showAddDialog = true },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CollectorAccent)
-            ) {
-                Text("＋  Kaart handmatig toevoegen", fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Collectie", "Verlanglijst").forEach { section ->
+                    if (activeSection == section) {
+                        Button(onClick = { activeSection = section }, modifier = Modifier.weight(1f)) { Text(section) }
+                    } else {
+                        OutlinedButton(onClick = { activeSection = section }, modifier = Modifier.weight(1f)) { Text(section) }
+                    }
+                }
+            }
+
+            if (activeSection == "Collectie") {
+                Button(
+                    onClick = { showAddDialog = true },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CollectorAccent)
+                ) {
+                    Text("＋  Kaart handmatig toevoegen", fontWeight = FontWeight.Bold)
+                }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("JOUW VERZAMELING", color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                Text("${copies.size} vermeldingen", color = CollectorMuted, fontSize = 11.sp)
+                Text(if (activeSection == "Collectie") "JOUW VERZAMELING" else "JOUW VERLANGLIJST", color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text(if (activeSection == "Collectie") "${copies.size} vermeldingen" else "${wishlist.size} kaarten", color = CollectorMuted, fontSize = 11.sp)
             }
 
-            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Zoek op kaart, set, nummer of taal") }, singleLine = true, shape = RoundedCornerShape(14.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (activeSection == "Collectie") {
+                OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Zoek op kaart, set, nummer of taal") }, singleLine = true, shape = RoundedCornerShape(14.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(modifier = Modifier.weight(1f)) {
                     OutlinedButton(onClick = { filterMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Filter: $filterMode") }
                     DropdownMenu(expanded = filterMenuExpanded, onDismissRequest = { filterMenuExpanded = false }) {
@@ -163,8 +179,30 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
                     }
                 }
             }
+            }
 
-            if (copies.isEmpty()) {
+            if (activeSection == "Verlanglijst") {
+                if (wishlist.isEmpty()) {
+                    Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(18.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Je verlanglijst is nog leeg.", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Voeg vanuit je collectie kaarten toe die je extra zoekt.", color = CollectorMuted, fontSize = 13.sp)
+                    }
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(wishlist, key = { it.printingId }) { entry ->
+                            val printing = printings.firstOrNull { it.id == entry.printingId }
+                            if (printing != null) {
+                                Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(printing.cardName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${printing.setName} • ${printing.collectorNumber} • ${printing.language.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 12.sp)
+                                    Text("Gewenst aantal: ${entry.targetQuantity} • Prioriteit: ${entry.priority.name.lowercase()}", color = CollectorMuted, fontSize = 12.sp)
+                                    TextButton(onClick = { scope.launch { repository.removeFromWishlist(entry.printingId) } }) { Text("Verwijderen van verlanglijst") }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (copies.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(18.dp)).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -199,6 +237,14 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
                                     }
                                     TextButton(onClick = { if (copy.quantity > 1) scope.launch { repository.saveCopy(copy.copy(quantity = copy.quantity - 1)) } }) { Text("−") }
                                     TextButton(onClick = { scope.launch { repository.saveCopy(copy.copy(quantity = copy.quantity + 1)) } }) { Text("+") }
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            if (wishlist.any { it.printingId == printing.id }) repository.removeFromWishlist(printing.id)
+                                            else repository.addToWishlist(WishlistEntry(printingId = printing.id))
+                                        }
+                                    }) {
+                                        Text(if (wishlist.any { it.printingId == printing.id }) "Op verlanglijst ✓" else "＋ Verlanglijst")
+                                    }
                                 }
                             }
                         }
