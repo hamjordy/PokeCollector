@@ -257,8 +257,25 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(selectedCards, key = { it.languageCode + "-" + it.cardId }) { card ->
                                     Row(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(10.dp)).padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(card.name, color = Color.White, fontSize = 13.sp)
-                                        Text("#${card.localId}", color = CollectorMuted, fontSize = 12.sp)
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(card.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("#${card.localId} • ${card.category ?: "Type onbekend"} • ${card.rarity ?: "Zeldzaamheid onbekend"}", color = CollectorMuted, fontSize = 11.sp)
+                                            if (card.hp != null || card.types != null || card.illustrator != null) {
+                                                Text(listOfNotNull(card.hp?.let { "HP $it" }, card.types, card.stage, card.illustrator?.let { "Illustrator: $it" }).joinToString(" • "), color = CollectorMuted, fontSize = 10.sp)
+                                            }
+                                        }
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                catalogMessage = "Details van ${card.name} ophalen…"
+                                                try {
+                                                    val details = TcgDexCatalogSource().fetchCardDetails(card.languageCode, card.cardId, card.setId)
+                                                    catalogCardDao.upsertAll(listOf(details))
+                                                    catalogMessage = "Kaartdetails van ${card.name} opgeslagen."
+                                                } catch (error: Exception) {
+                                                    catalogMessage = "Details ophalen mislukt: " + (error.message ?: "onbekende fout")
+                                                }
+                                            }
+                                        }) { Text(if (card.rarity != null || card.category != null) "Details vernieuwen" else "Details laden") }
                                     }
                                 }
                             }
