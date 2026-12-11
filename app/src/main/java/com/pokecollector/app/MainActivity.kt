@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.room.Room
 import com.pokecollector.app.data.CollectorRepository
+import com.pokecollector.app.data.TcgDexCatalogSource
 import com.pokecollector.app.data.local.PokeCollectorDatabase
 import com.pokecollector.app.domain.model.CardLanguage
 import com.pokecollector.app.domain.model.CardCondition
@@ -61,6 +62,7 @@ private val CollectorMuted = Color(0xFFAAB5C6)
 
 class MainActivity : ComponentActivity() {
     private lateinit var repository: CollectorRepository
+    private lateinit var catalogDao: com.pokecollector.app.data.local.CatalogSetDao
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,8 +70,9 @@ class MainActivity : ComponentActivity() {
             applicationContext,
             PokeCollectorDatabase::class.java,
             "pokecollector.db"
-        ).build()
+        ).addMigrations(PokeCollectorDatabase.MIGRATION_1_2).build()
         repository = CollectorRepository(database.collectorDao())
+        catalogDao = database.catalogSetDao()
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
@@ -80,17 +83,18 @@ class MainActivity : ComponentActivity() {
                 onBackground = Color.White,
                 onSurface = Color.White
             )) {
-                PokéCollectorHome(repository)
+                PokéCollectorHome(repository, catalogDao)
             }
         }
     }
 }
 
 @Composable
-private fun PokéCollectorHome(repository: CollectorRepository) {
+private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.pokecollector.app.data.local.CatalogSetDao) {
     val copies by repository.collectionCopies.collectAsState(initial = emptyList())
     val printings by repository.printings.collectAsState(initial = emptyList())
     val wishlist by repository.wishlist.collectAsState(initial = emptyList())
+    val catalogSets by catalogDao.observeCatalogSets().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -99,6 +103,8 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
     var activeSection by rememberSaveable { mutableStateOf("Collectie") }
     var filterMenuExpanded by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var catalogSyncing by rememberSaveable { mutableStateOf(false) }
+    var catalogMessage by rememberSaveable { mutableStateOf("") }
 
     val filteredCopies = remember(copies, printings, searchQuery, filterMode, sortMode) {
         val matching = copies.filter { copy ->
@@ -138,7 +144,7 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("Collectie", "Sets", "Verlanglijst").forEach { section ->
+                listOf("Collectie", "Catalogus", "Sets", "Verlanglijst").forEach { section ->
                     if (activeSection == section) {
                         Button(onClick = { activeSection = section }, modifier = Modifier.weight(1f)) { Text(section) }
                     } else {
@@ -159,8 +165,8 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(when (activeSection) { "Collectie" -> "JOUW VERZAMELING"; "Sets" -> "JOUW SETS"; else -> "JOUW VERLANGLIJST" }, color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                Text(when (activeSection) { "Collectie" -> "${copies.size} vermeldingen"; "Sets" -> "${printings.map { it.setId }.distinct().size} sets"; else -> "${wishlist.size} kaarten" }, color = CollectorMuted, fontSize = 11.sp)
+                Text(when (activeSection) { "Collectie" -> "JOUW VERZAMELING"; "Sets" -> "JOUW SETS"; "Catalogus" -> "KAARTENCATALOGUS"; else -> "JOUW VERLANGLIJST" }, color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text(when (activeSection) { "Collectie" -> "${copies.size} vermeldingen"; "Sets" -> "${printings.map { it.setId }.distinct().size} sets"; "Catalogus" -> "${catalogSets.size} sets"; else -> "${wishlist.size} kaarten" }, color = CollectorMuted, fontSize = 11.sp)
             }
 
             if (activeSection == "Collectie") {
@@ -181,7 +187,41 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
             }
             }
 
-            if (activeSection == "Sets") {
+            if (activeSection == "Catalogus") {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            catalogSyncing = true
+                            catalogMessage = "Catalogus ophalen bij TCGdex…"
+                            try {
+                                val fetched = TcgDexCatalogSource().fetchSets("en")
+                                catalogDao.upsertAll(fetched)
+                                catalogMessage = fetched.size.toString() + " Engelse sets lokaal opgeslagen."
+                            } catch (error: Exception) {
+                                catalogMessage = "Synchronisatie mislukt: " + (error.message ?: "onbekende fout")
+                            } finally {
+                                catalogSyncing = false
+                            }
+                        }
+                    },
+                    enabled = !catalogSyncing,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (catalogSyncing) "Bezig met synchroniseren…" else "Synchroniseer Engelse setcatalogus") }
+                if (catalogMessage.isNotBlank()) Text(catalogMessage, color = CollectorMuted, fontSize = 12.sp)
+                if (catalogSets.isEmpty()) {
+                    Text("Nog geen catalogusdata. Synchroniseer om beschikbare sets op te halen.", color = CollectorMuted, fontSize = 13.sp)
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(catalogSets, key = { it.languageCode + "-" + it.setId }) { set ->
+                            Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(set.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text("TCGdex • " + set.setId + " • " + set.languageCode.uppercase(), color = CollectorMuted, fontSize = 11.sp)
+                                Text("Kaarten: " + (set.totalCardCount?.toString() ?: set.officialCardCount?.toString() ?: "onbekend") + " • Release: " + (set.releaseDate ?: "onbekend"), color = CollectorMuted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            } else if (activeSection == "Sets") {
                 val setSummaries = printings.groupBy { it.setId }.map { (_, setPrintings) ->
                     val setCopies = copies.filter { copy -> setPrintings.any { it.id == copy.printingId } }
                     Triple(setPrintings.first().setName, setPrintings.map { it.collectorNumber }.distinct().size, setCopies.sumOf { it.quantity })
