@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,18 +12,40 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.room.Room
+import com.pokecollector.app.data.CollectorRepository
+import com.pokecollector.app.data.local.PokeCollectorDatabase
+import com.pokecollector.app.domain.model.CardLanguage
+import com.pokecollector.app.domain.model.CardPrinting
+import com.pokecollector.app.domain.model.CollectionCopy
+import kotlinx.coroutines.launch
+import java.util.UUID
 
 private val CollectorNavy = Color(0xFF101827)
 private val CollectorPanel = Color(0xFF1B2638)
@@ -32,8 +53,17 @@ private val CollectorAccent = Color(0xFF8B7CFF)
 private val CollectorMuted = Color(0xFFAAB5C6)
 
 class MainActivity : ComponentActivity() {
+    private lateinit var repository: CollectorRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val database = Room.databaseBuilder(
+            applicationContext,
+            PokeCollectorDatabase::class.java,
+            "pokecollector.db"
+        ).build()
+        repository = CollectorRepository(database.collectorDao())
+
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = CollectorAccent,
@@ -43,56 +73,140 @@ class MainActivity : ComponentActivity() {
                 onBackground = Color.White,
                 onSurface = Color.White
             )) {
-                PokéCollectorHome()
+                PokéCollectorHome(repository)
             }
         }
     }
 }
 
 @Composable
-private fun PokéCollectorHome() {
+private fun PokéCollectorHome(repository: CollectorRepository) {
+    val copies by repository.collectionCopies.collectAsState(initial = emptyList())
+    val printings by repository.printings.collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+
+    val totalCards = copies.sumOf { it.quantity }
+    val uniqueSets = printings.map { it.setId }.distinct().size
+
     Surface(modifier = Modifier.fillMaxSize(), color = CollectorNavy) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("POKÉCOLLECTOR", color = CollectorAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text("Jouw collectie.", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                Text("Alles overzichtelijk. Elke kaart op de juiste plek.", color = CollectorMuted, fontSize = 14.sp)
+                Text("Elke kaart op de juiste plek.", color = CollectorMuted, fontSize = 14.sp)
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                SummaryTile("KAARTEN", "0", Modifier.weight(1f))
-                SummaryTile("SETS", "0", Modifier.weight(1f))
+                SummaryTile("KAARTEN", totalCards.toString(), Modifier.weight(1f))
+                SummaryTile("SETS", uniqueSets.toString(), Modifier.weight(1f))
             }
 
-            Column(
-                modifier = Modifier.fillMaxWidth()
-                    .background(CollectorPanel, RoundedCornerShape(22.dp))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Button(
+                onClick = { showAddDialog = true },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = CollectorAccent)
             ) {
-                Text("Begin met verzamelen", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                Text("Voeg je eerste kaart toe via de scanner of zoek handmatig in de kaartencatalogus.", color = CollectorMuted, fontSize = 14.sp, lineHeight = 21.sp)
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(52.dp)
-                        .background(CollectorAccent, RoundedCornerShape(14.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Scanner voorbereiden", fontWeight = FontWeight.Bold, color = Color.White)
-                }
-                Text("De scanner wordt in een volgende ontwikkelfase gekoppeld. Er wordt nu nog geen kaart herkend.", color = CollectorMuted, fontSize = 12.sp)
+                Text("＋  Kaart handmatig toevoegen", fontWeight = FontWeight.Bold)
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("JOUW VERZAMELING", color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Text("Je collectie is nog leeg.", color = Color.White, fontSize = 16.sp)
-                Spacer(Modifier.height(2.dp))
-                Text("Je kaarten, verlanglijst en setvoortgang komen hier samen.", color = CollectorMuted, fontSize = 13.sp)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("JOUW VERZAMELING", color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text("${copies.size} vermeldingen", color = CollectorMuted, fontSize = 11.sp)
+            }
+
+            if (copies.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(18.dp)).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Je collectie is nog leeg.", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Voeg je eerste kaart toe. Je gegevens worden lokaal op dit toestel opgeslagen.", color = CollectorMuted, fontSize = 13.sp)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(copies, key = { it.copyId }) { copy ->
+                        val printing = printings.firstOrNull { it.id == copy.printingId }
+                        if (printing != null) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(16.dp)).padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(printing.cardName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Text("${printing.setName}  •  ${printing.collectorNumber}  •  ${printing.language.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 12.sp)
+                                Text("Aantal: ${copy.quantity}  •  Conditie: ${copy.condition.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
+
+    if (showAddDialog) {
+        AddCardDialog(
+            onDismiss = { showAddDialog = false },
+            onSave = { cardName, setName, collectorNumber ->
+                val setId = setName.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+                val printingId = UUID.randomUUID().toString()
+                val printing = CardPrinting(
+                    id = printingId,
+                    cardName = cardName.trim(),
+                    setId = setId,
+                    setName = setName.trim(),
+                    collectorNumber = collectorNumber.trim(),
+                    language = CardLanguage.ENGLISH
+                )
+                val copy = CollectionCopy(
+                    copyId = UUID.randomUUID().toString(),
+                    printingId = printingId
+                )
+                scope.launch {
+                    repository.addToCollection(printing, copy)
+                    showAddDialog = false
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun AddCardDialog(
+    onDismiss: () -> Unit,
+    onSave: (String, String, String) -> Unit
+) {
+    var cardName by rememberSaveable { mutableStateOf("") }
+    var setName by rememberSaveable { mutableStateOf("") }
+    var collectorNumber by rememberSaveable { mutableStateOf("") }
+    val canSave = cardName.isNotBlank() && setName.isNotBlank() && collectorNumber.isNotBlank()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Kaart toevoegen") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Vul de kaartgegevens in. De taal wordt voorlopig op Engels gezet.", color = CollectorMuted, fontSize = 12.sp)
+                OutlinedTextField(value = cardName, onValueChange = { cardName = it }, label = { Text("Kaartnaam") }, singleLine = true)
+                OutlinedTextField(value = setName, onValueChange = { setName = it }, label = { Text("Setnaam") }, singleLine = true)
+                OutlinedTextField(value = collectorNumber, onValueChange = { collectorNumber = it }, label = { Text("Kaartnummer") }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(cardName, setName, collectorNumber) }, enabled = canSave) {
+                Text("Opslaan")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Annuleren") }
+        }
+    )
 }
 
 @Composable
