@@ -10,7 +10,12 @@ data class MarketPriceObservation(
     val currencyCode: String,
     val source: String,
     val observedAtEpochMillis: Long,
-    val condition: CardCondition? = null
+    val condition: CardCondition? = null,
+    val variant: String = "MARKET",
+    val basis: String = "ASKING",
+    val locale: String? = null,
+    val printingVariant: String? = null,
+    val sampleCount: Int? = null
 ) {
     init {
         require(printingId.isNotBlank())
@@ -18,6 +23,9 @@ data class MarketPriceObservation(
         require(currencyCode.matches(Regex("[A-Z]{3}")))
         require(source.isNotBlank())
         require(observedAtEpochMillis >= 0L)
+        require(variant.isNotBlank())
+        require(basis.isNotBlank())
+        require(sampleCount == null || sampleCount >= 0)
     }
 }
 
