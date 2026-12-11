@@ -70,7 +70,8 @@ private data class SetSummary(
     val copies: Int,
     val languageCode: String?,
     val expectedTotal: Int?,
-    val missing: Int?
+    val missing: Int?,
+    val missingCards: List<Pair<String, String>>
 )
 
 class MainActivity : ComponentActivity() {
@@ -123,6 +124,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     var catalogMessage by rememberSaveable { mutableStateOf("") }
     var selectedCatalogSetId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedCatalogLanguageCode by rememberSaveable { mutableStateOf("en") }
+    var expandedMissingSet by rememberSaveable { mutableStateOf<String?>(null) }
 
     val filteredCopies = remember(copies, printings, searchQuery, filterMode, sortMode) {
         val matching = copies.filter { copy ->
@@ -417,7 +419,10 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                         copies = setCopies.sumOf { it.quantity },
                         languageCode = catalogSet?.languageCode,
                         expectedTotal = expectedCards.size.takeIf { it > 0 },
-                        missing = expectedCards.size.minus(ownedInCatalog).takeIf { expectedCards.isNotEmpty() }
+                        missing = expectedCards.size.minus(ownedInCatalog).takeIf { expectedCards.isNotEmpty() },
+                        missingCards = expectedCards.filter { it.localId !in ownedNumbers }
+                            .sortedBy { it.localId.toIntOrNull() ?: Int.MAX_VALUE }
+                            .map { it.localId to it.name }
                     )
                 }.sortedBy { it.name.lowercase() }
                 if (setSummaries.isEmpty()) {
@@ -442,6 +447,22 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                     Text("Laad eerst de volledige kaartlijst van deze set in de catalogus om de voortgang betrouwbaar te berekenen.", color = CollectorAccent, fontSize = 11.sp)
                                 }
                                 Text("${summary.copies} kaarten inclusief dubbele exemplaren", color = CollectorMuted, fontSize = 12.sp)
+                                if (summary.missingCards.isNotEmpty()) {
+                                    val setKey = summary.name + (summary.languageCode ?: "manual")
+                                    TextButton(onClick = {
+                                        expandedMissingSet = if (expandedMissingSet == setKey) null else setKey
+                                    }) {
+                                        Text(if (expandedMissingSet == setKey) "Verberg ontbrekende kaarten" else "Toon ontbrekende kaarten (${summary.missingCards.size})")
+                                    }
+                                    if (expandedMissingSet == setKey) {
+                                        summary.missingCards.forEach { (number, name) ->
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text("#$number  $name", color = CollectorMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                                Text("ONTBREEKT", color = Color(0xFFD8C17B), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
