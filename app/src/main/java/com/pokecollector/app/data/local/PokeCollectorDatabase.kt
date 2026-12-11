@@ -6,7 +6,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [CardPrintingEntity::class, CollectionCopyEntity::class, WishlistEntryEntity::class, MarketPriceEntity::class, CatalogSetEntity::class, CatalogCardEntity::class], version = 3, exportSchema = true)
+@Database(entities = [CardPrintingEntity::class, CollectionCopyEntity::class, WishlistEntryEntity::class, MarketPriceEntity::class, CatalogSetEntity::class, CatalogCardEntity::class], version = 4, exportSchema = true)
 @TypeConverters(RoomConverters::class)
 abstract class PokeCollectorDatabase : RoomDatabase() {
     abstract fun collectorDao(): CollectorDao
@@ -14,6 +14,18 @@ abstract class PokeCollectorDatabase : RoomDatabase() {
     abstract fun catalogCardDao(): CatalogCardDao
 
     companion object {
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE catalog_cards ADD COLUMN category TEXT")
+                database.execSQL("ALTER TABLE catalog_cards ADD COLUMN rarity TEXT")
+                database.execSQL("ALTER TABLE catalog_cards ADD COLUMN hp TEXT")
+                database.execSQL("ALTER TABLE catalog_cards ADD COLUMN types TEXT")
+                database.execSQL("ALTER TABLE catalog_cards ADD COLUMN illustrator TEXT")
+                database.execSQL("ALTER TABLE catalog_cards ADD COLUMN stage TEXT")
+                database.execSQL("ALTER TABLE catalog_cards ADD COLUMN suffix TEXT")
+            }
+        }
+
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("CREATE TABLE IF NOT EXISTS catalog_cards (languageCode TEXT NOT NULL, cardId TEXT NOT NULL, setId TEXT NOT NULL, localId TEXT NOT NULL, name TEXT NOT NULL, imageUrl TEXT, PRIMARY KEY(languageCode, cardId))")
