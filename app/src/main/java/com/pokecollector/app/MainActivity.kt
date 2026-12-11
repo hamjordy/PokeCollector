@@ -91,6 +91,29 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
     val printings by repository.printings.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var filterMode by rememberSaveable { mutableStateOf("Alles") }
+    var sortMode by rememberSaveable { mutableStateOf("Naam") }
+    var filterMenuExpanded by remember { mutableStateOf(false) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+
+    val filteredCopies = remember(copies, printings, searchQuery, filterMode, sortMode) {
+        val matching = copies.filter { copy ->
+            val printing = printings.firstOrNull { it.id == copy.printingId }
+            val query = searchQuery.trim()
+            val matchesSearch = query.isBlank() || printing?.let {
+                it.cardName.contains(query, ignoreCase = true) || it.setName.contains(query, ignoreCase = true) ||
+                    it.collectorNumber.contains(query, ignoreCase = true) || it.language.name.contains(query, ignoreCase = true)
+            } == true
+            val matchesFilter = filterMode == "Alles" || (filterMode == "Favorieten" && copy.isFavorite)
+            matchesSearch && matchesFilter
+        }
+        when (sortMode) {
+            "Set" -> matching.sortedBy { copy -> printings.firstOrNull { it.id == copy.printingId }?.setName?.lowercase().orEmpty() }
+            "Aantal" -> matching.sortedByDescending { it.quantity }
+            else -> matching.sortedBy { copy -> printings.firstOrNull { it.id == copy.printingId }?.cardName?.lowercase().orEmpty() }
+        }
+    }
 
     val totalCards = copies.sumOf { it.quantity }
     val uniqueSets = printings.map { it.setId }.distinct().size
@@ -125,6 +148,22 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
                 Text("${copies.size} vermeldingen", color = CollectorMuted, fontSize = 11.sp)
             }
 
+            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Zoek op kaart, set, nummer of taal") }, singleLine = true, shape = RoundedCornerShape(14.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { filterMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Filter: $filterMode") }
+                    DropdownMenu(expanded = filterMenuExpanded, onDismissRequest = { filterMenuExpanded = false }) {
+                        listOf("Alles", "Favorieten").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { filterMode = option; filterMenuExpanded = false }) }
+                    }
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { sortMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Sorteer: $sortMode") }
+                    DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
+                        listOf("Naam", "Set", "Aantal").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { sortMode = option; sortMenuExpanded = false }) }
+                    }
+                }
+            }
+
             if (copies.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(18.dp)).padding(18.dp),
@@ -133,12 +172,17 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
                     Text("Je collectie is nog leeg.", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text("Voeg je eerste kaart toe. Je gegevens worden lokaal op dit toestel opgeslagen.", color = CollectorMuted, fontSize = 13.sp)
                 }
+            } else if (filteredCopies.isEmpty()) {
+                Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(18.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Geen kaarten gevonden.", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Pas je zoekopdracht of filter aan.", color = CollectorMuted, fontSize = 13.sp)
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(copies, key = { it.copyId }) { copy ->
+                    items(filteredCopies, key = { it.copyId }) { copy ->
                         val printing = printings.firstOrNull { it.id == copy.printingId }
                         if (printing != null) {
                             Column(
@@ -148,6 +192,7 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
                                 Text(printing.cardName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                                 Text("${printing.setName}  •  ${printing.collectorNumber}  •  ${printing.language.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 12.sp)
                                 Text("Aantal: ${copy.quantity}  •  Conditie: ${copy.condition.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 12.sp)
+                                Text("Afwerking: ${printing.finish.name.lowercase().replace('_', ' ')}  •  Editie: ${printing.edition.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 11.sp)
                             }
                         }
                     }
