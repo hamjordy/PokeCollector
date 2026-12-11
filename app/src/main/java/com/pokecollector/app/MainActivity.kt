@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -153,7 +155,7 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
     if (showAddDialog) {
         AddCardDialog(
             onDismiss = { showAddDialog = false },
-            onSave = { cardName, setName, collectorNumber ->
+            onSave = { cardName, setName, collectorNumber, language, quantity ->
                 val setId = setName.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
                 val printingId = UUID.randomUUID().toString()
                 val printing = CardPrinting(
@@ -162,11 +164,12 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
                     setId = setId,
                     setName = setName.trim(),
                     collectorNumber = collectorNumber.trim(),
-                    language = CardLanguage.ENGLISH
+                    language = language
                 )
                 val copy = CollectionCopy(
                     copyId = UUID.randomUUID().toString(),
-                    printingId = printingId
+                    printingId = printingId,
+                    quantity = quantity
                 )
                 scope.launch {
                     repository.addToCollection(printing, copy)
@@ -180,26 +183,51 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
 @Composable
 private fun AddCardDialog(
     onDismiss: () -> Unit,
-    onSave: (String, String, String) -> Unit
+    onSave: (String, String, String, CardLanguage, Int) -> Unit
 ) {
     var cardName by rememberSaveable { mutableStateOf("") }
     var setName by rememberSaveable { mutableStateOf("") }
     var collectorNumber by rememberSaveable { mutableStateOf("") }
-    val canSave = cardName.isNotBlank() && setName.isNotBlank() && collectorNumber.isNotBlank()
+    var quantityText by rememberSaveable { mutableStateOf("1") }
+    var languageName by rememberSaveable { mutableStateOf(CardLanguage.ENGLISH.name) }
+    var languageMenuExpanded by remember { mutableStateOf(false) }
+    val selectedLanguage = CardLanguage.valueOf(languageName)
+    val quantity = quantityText.toIntOrNull()
+    val canSave = cardName.isNotBlank() && setName.isNotBlank() &&
+        collectorNumber.isNotBlank() && quantity != null && quantity > 0
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Kaart toevoegen") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Vul de kaartgegevens in. De taal wordt voorlopig op Engels gezet.", color = CollectorMuted, fontSize = 12.sp)
+                Text("Vul de exacte kaartgegevens in.", color = CollectorMuted, fontSize = 12.sp)
                 OutlinedTextField(value = cardName, onValueChange = { cardName = it }, label = { Text("Kaartnaam") }, singleLine = true)
                 OutlinedTextField(value = setName, onValueChange = { setName = it }, label = { Text("Setnaam") }, singleLine = true)
                 OutlinedTextField(value = collectorNumber, onValueChange = { collectorNumber = it }, label = { Text("Kaartnummer") }, singleLine = true)
+                androidx.compose.material3.Box {
+                    OutlinedButton(onClick = { languageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Taal: ${selectedLanguage.name.lowercase().replace('_', ' ')}")
+                    }
+                    DropdownMenu(expanded = languageMenuExpanded, onDismissRequest = { languageMenuExpanded = false }) {
+                        CardLanguage.entries.filter { it != CardLanguage.UNKNOWN }.forEach { language ->
+                            DropdownMenuItem(
+                                text = { Text(language.name.lowercase().replace('_', ' ')) },
+                                onClick = { languageName = language.name; languageMenuExpanded = false }
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = quantityText,
+                    onValueChange = { quantityText = it.filter(Char::isDigit) },
+                    label = { Text("Aantal") },
+                    singleLine = true
+                )
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(cardName, setName, collectorNumber) }, enabled = canSave) {
+            Button(onClick = { onSave(cardName, setName, collectorNumber, selectedLanguage, quantity ?: 1) }, enabled = canSave) {
                 Text("Opslaan")
             }
         },
