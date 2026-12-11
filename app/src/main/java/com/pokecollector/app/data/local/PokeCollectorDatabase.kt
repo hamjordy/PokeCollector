@@ -6,7 +6,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [CardPrintingEntity::class, CollectionCopyEntity::class, WishlistEntryEntity::class, MarketPriceEntity::class, CatalogSetEntity::class, CatalogCardEntity::class], version = 5, exportSchema = true)
+@Database(entities = [CardPrintingEntity::class, CollectionCopyEntity::class, WishlistEntryEntity::class, MarketPriceEntity::class, CatalogSetEntity::class, CatalogCardEntity::class], version = 6, exportSchema = true)
 @TypeConverters(RoomConverters::class)
 abstract class PokeCollectorDatabase : RoomDatabase() {
     abstract fun collectorDao(): CollectorDao
@@ -14,6 +14,16 @@ abstract class PokeCollectorDatabase : RoomDatabase() {
     abstract fun catalogCardDao(): CatalogCardDao
 
     companion object {
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE market_price_observations ADD COLUMN variant TEXT NOT NULL DEFAULT 'MARKET'")
+                database.execSQL("ALTER TABLE market_price_observations ADD COLUMN basis TEXT NOT NULL DEFAULT 'ASKING'")
+                database.execSQL("ALTER TABLE market_price_observations ADD COLUMN locale TEXT")
+                database.execSQL("ALTER TABLE market_price_observations ADD COLUMN printingVariant TEXT")
+                database.execSQL("ALTER TABLE market_price_observations ADD COLUMN sampleCount INTEGER")
+            }
+        }
+
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE catalog_cards ADD COLUMN variantsJson TEXT")
