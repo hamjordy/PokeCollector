@@ -64,6 +64,26 @@ private val CollectorPanel = Color(0xFF121629)
 private val CollectorAccent = Color(0xFF956BFF)
 private val CollectorMuted = Color(0xFFAAB3C8)
 
+private fun CardLanguage.toTcgDexCode(): String = when (this) {
+    CardLanguage.ENGLISH -> "en"
+    CardLanguage.JAPANESE -> "ja"
+    CardLanguage.SIMPLIFIED_CHINESE -> "zh-cn"
+    CardLanguage.TRADITIONAL_CHINESE -> "zh-tw"
+    CardLanguage.KOREAN -> "ko"
+    CardLanguage.THAI -> "th"
+    CardLanguage.INDONESIAN -> "id"
+    CardLanguage.FRENCH -> "fr"
+    CardLanguage.GERMAN -> "de"
+    CardLanguage.ITALIAN -> "it"
+    CardLanguage.SPANISH -> "es"
+    CardLanguage.LATIN_AMERICAN_SPANISH -> "es-mx"
+    CardLanguage.PORTUGUESE -> "pt-br"
+    CardLanguage.DUTCH -> "nl"
+    CardLanguage.RUSSIAN -> "ru"
+    CardLanguage.POLISH -> "pl"
+    CardLanguage.UNKNOWN -> "en"
+}
+
 private data class SetSummary(
     val name: String,
     val ownedUnique: Int,
@@ -279,6 +299,47 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     enabled = !catalogSyncing,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (catalogSyncing) "Bezig met synchroniseren…" else "Synchroniseer alle ondersteunde TCGdex-taal- en regiocatalogi") }
+                var languageMenuExpanded by remember { mutableStateOf(false) }
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { languageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Catalogustaal: ${selectedCatalogLanguageCode.uppercase()}")
+                    }
+                    DropdownMenu(expanded = languageMenuExpanded, onDismissRequest = { languageMenuExpanded = false }) {
+                        catalogSets.map { it.languageCode }.distinct().sorted().forEach { language ->
+                            DropdownMenuItem(
+                                text = { Text(language.uppercase()) },
+                                onClick = { selectedCatalogLanguageCode = language; selectedCatalogSetId = null; languageMenuExpanded = false }
+                            )
+                        }
+                    }
+                }
+                Button(
+                    onClick = {
+                        scope.launch {
+                            catalogSyncing = true
+                            val languageSets = catalogSets.filter { it.languageCode == selectedCatalogLanguageCode }
+                            var loaded = 0
+                            var failed = 0
+                            try {
+                                languageSets.forEachIndexed { index, set ->
+                                    catalogMessage = "Kaartlijsten ophalen: ${index + 1}/${languageSets.size} • ${set.name}"
+                                    try {
+                                        val cards = TcgDexCatalogSource().fetchCardsForSet(set.languageCode, set.setId)
+                                        catalogCardDao.upsertAll(cards)
+                                        loaded += cards.size
+                                    } catch (_: Exception) {
+                                        failed++
+                                    }
+                                }
+                                catalogMessage = "${loaded} kaartvermeldingen opgeslagen voor ${selectedCatalogLanguageCode.uppercase()} • ${failed} sets mislukt."
+                            } finally {
+                                catalogSyncing = false
+                            }
+                        }
+                    },
+                    enabled = !catalogSyncing && catalogSets.any { it.languageCode == selectedCatalogLanguageCode },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (catalogSyncing) "Kaartlijsten synchroniseren…" else "Synchroniseer alle kaartlijsten voor deze taal") }
                 if (catalogMessage.isNotBlank()) Text(catalogMessage, color = CollectorMuted, fontSize = 12.sp)
                 if (catalogSets.isEmpty()) {
                     Text("Nog geen catalogusdata. Synchroniseer om beschikbare sets op te halen.", color = CollectorMuted, fontSize = 13.sp)
@@ -405,9 +466,11 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     }
                 }
             } else if (activeSection == "Sets") {
-                val setSummaries = printings.groupBy { it.setId }.map { (setId, setPrintings) ->
+                val setSummaries = printings.groupBy { "${it.language.toTcgDexCode()}:${it.setId}" }.map { (setKey, setPrintings) ->
+                    val setId = setPrintings.first().setId
+                    val languageCode = setPrintings.first().language.toTcgDexCode()
                     val setCopies = copies.filter { copy -> setPrintings.any { it.id == copy.printingId } }
-                    val catalogSet = catalogSets.firstOrNull { setId == "${it.languageCode}:${it.setId}" }
+                    val catalogSet = catalogSets.firstOrNull { it.languageCode == languageCode && it.setId == setId }
                     val expectedCards = catalogSet?.let { set ->
                         catalogCards.filter { it.languageCode == set.languageCode && it.setId == set.setId }.distinctBy { it.localId }
                     }.orEmpty()
