@@ -189,6 +189,17 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
             }
 
             if (activeSection == "Collectie") {
+                Column(
+                    modifier = Modifier.fillMaxWidth().background(
+                        Brush.linearGradient(listOf(Color(0xFF211A3F), Color(0xFF151D32))),
+                        RoundedCornerShape(18.dp)
+                    ).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("MIJN KAARTEN", color = Color(0xFFB9ADFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("$totalCards kaarten • ${printings.size} unieke prints", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Beheer je exemplaren, talen, afwerkingen en condities.", color = CollectorMuted, fontSize = 11.sp)
+                }
                 Button(
                     onClick = { showAddDialog = true },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -450,10 +461,19 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                 modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(16.dp)).padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Text(printing.cardName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                Text("${printing.setName}  •  ${printing.collectorNumber}  •  ${printing.language.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 12.sp)
-                                Text("Aantal: ${copy.quantity}  •  Conditie: ${copy.condition.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 12.sp)
-                                Text("Afwerking: ${printing.finish.name.lowercase().replace('_', ' ')}  •  Editie: ${printing.edition.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 11.sp)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(printing.cardName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("${printing.setName}  •  ${printing.collectorNumber}", color = CollectorMuted, fontSize = 12.sp)
+                                    }
+                                    Text("×${copy.quantity}", color = Color(0xFFD8C17B), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    InfoChip(printing.language.name.lowercase().replace('_', ' '))
+                                    InfoChip(printing.finish.name.lowercase().replace('_', ' '))
+                                    InfoChip(copy.condition.name.lowercase().replace('_', ' '))
+                                }
+                                Text("Editie: ${printing.edition.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 11.sp)
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(onClick = { scope.launch { repository.saveCopy(copy.copy(isFavorite = !copy.isFavorite)) } }) {
                                         Text(if (copy.isFavorite) "★ Favoriet" else "☆ Favoriet")
@@ -625,6 +645,16 @@ private fun EnumPicker(
             }
         }
     }
+}
+
+@Composable
+private fun InfoChip(value: String) {
+    Text(
+        value.replace('_', ' '),
+        color = Color(0xFFC9C0FF),
+        fontSize = 9.sp,
+        modifier = Modifier.background(Color(0xFF292342), RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 5.dp)
+    )
 }
 
 @Composable
