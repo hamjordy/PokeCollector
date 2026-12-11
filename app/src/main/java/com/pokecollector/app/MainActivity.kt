@@ -55,6 +55,7 @@ import com.pokecollector.app.domain.model.CardFinish
 import com.pokecollector.app.domain.model.CardEdition
 import com.pokecollector.app.domain.model.CardPrinting
 import com.pokecollector.app.domain.model.CollectionCopy
+import com.pokecollector.app.domain.model.MarketPriceObservation
 import com.pokecollector.app.domain.model.WishlistEntry
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -130,6 +131,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     val copies by repository.collectionCopies.collectAsState(initial = emptyList())
     val printings by repository.printings.collectAsState(initial = emptyList())
     val wishlist by repository.wishlist.collectAsState(initial = emptyList())
+    val priceObservations by repository.priceObservations.collectAsState(initial = emptyList())
     val catalogSets by catalogDao.observeCatalogSets().collectAsState(initial = emptyList())
     val catalogCards by catalogCardDao.observeCatalogCards().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
@@ -210,7 +212,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("Collectie", "Catalogus", "Sets", "Verlanglijst").forEach { section ->
+                listOf("Collectie", "Catalogus", "Sets", "Verlanglijst", "Waarde").forEach { section ->
                     if (activeSection == section) {
                         Button(onClick = { activeSection = section }, modifier = Modifier.weight(1f)) { Text(section) }
                     } else {
@@ -242,8 +244,12 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(when (activeSection) { "Collectie" -> "JOUW VERZAMELING"; "Sets" -> "JOUW SETS"; "Catalogus" -> "KAARTENCATALOGUS"; else -> "JOUW VERLANGLIJST" }, color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                Text(when (activeSection) { "Collectie" -> "${copies.size} vermeldingen"; "Sets" -> "${printings.map { it.setId }.distinct().size} sets"; "Catalogus" -> "${catalogSets.size} sets"; else -> "${wishlist.size} kaarten" }, color = CollectorMuted, fontSize = 11.sp)
+                Text(when (activeSection) { "Collectie" -> "JOUW VERZAMELING"; "Sets" -> "JOUW SETS"; "Catalogus" -> "KAARTENCATALOGUS"; "Waarde" -> "MARKTWAARDE COLLECTIE"; else -> "JOUW VERLANGLIJST" }, color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text(when (activeSection) { "Collectie" -> "${copies.size} vermeldingen"; "Sets" -> "${printings.map { it.setId }.distinct().size} sets"; "Catalogus" -> "${catalogSets.size} sets"; "Waarde" -> "${priceObservations.size} prijswaarnemingen"; else -> "${wishlist.size} kaarten" }, color = CollectorMuted, fontSize = 11.sp)
+            }
+
+            if (activeSection == "Waarde") {
+                MarketValueScreen(repository, copies, printings, priceObservations)
             }
 
             if (activeSection == "Collectie") {
