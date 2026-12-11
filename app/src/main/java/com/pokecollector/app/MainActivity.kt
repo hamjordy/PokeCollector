@@ -218,7 +218,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     },
                     enabled = !catalogSyncing,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (catalogSyncing) "Bezig met synchroniseren…" else "Synchroniseer alle TCGdex-talen") }
+                ) { Text(if (catalogSyncing) "Bezig met synchroniseren…" else "Synchroniseer alle 18 TCGdex-taalcatalogi") }
                 if (catalogMessage.isNotBlank()) Text(catalogMessage, color = CollectorMuted, fontSize = 12.sp)
                 if (catalogSets.isEmpty()) {
                     Text("Nog geen catalogusdata. Synchroniseer om beschikbare sets op te halen.", color = CollectorMuted, fontSize = 13.sp)
