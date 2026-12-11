@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
             applicationContext,
             PokeCollectorDatabase::class.java,
             "pokecollector.db"
-        ).addMigrations(PokeCollectorDatabase.MIGRATION_1_2, PokeCollectorDatabase.MIGRATION_2_3, PokeCollectorDatabase.MIGRATION_3_4).build()
+        ).addMigrations(PokeCollectorDatabase.MIGRATION_1_2, PokeCollectorDatabase.MIGRATION_2_3, PokeCollectorDatabase.MIGRATION_3_4, PokeCollectorDatabase.MIGRATION_4_5).build()
         repository = CollectorRepository(database.collectorDao())
         catalogDao = database.catalogSetDao()
         catalogCardDao = database.catalogCardDao()
@@ -402,6 +402,12 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                             Text(card.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                             Text("#${card.localId} • ${card.category ?: "Type onbekend"}", color = CollectorMuted, fontSize = 10.sp)
                                             Text(card.rarity ?: "Zeldzaamheid onbekend", color = Color(0xFFD8C17B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                             card.variantsJson?.let { raw ->
+    val flags = runCatching { org.json.JSONObject(raw) }.getOrNull()
+    val labels = listOf("firstEdition" to "1st Edition", "normal" to "Normaal", "holo" to "Holo", "reverse" to "Reverse holo", "wPromo" to "W-Promo")
+        .filter { (key, _) -> flags?.optBoolean(key, false) == true }.map { it.second }
+    if (labels.isNotEmpty()) Text("Prints: " + labels.joinToString(" • "), color = CollectorAccent, fontSize = 9.sp)
+}
                                             if (card.hp != null || card.types != null || card.illustrator != null) {
                                                 Text(listOfNotNull(card.hp?.let { "HP $it" }, card.types, card.stage, card.illustrator?.let { "Illustrator: $it" }).joinToString(" • "), color = CollectorMuted, fontSize = 9.sp)
                                             }
