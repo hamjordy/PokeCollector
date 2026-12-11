@@ -45,6 +45,9 @@ import androidx.room.Room
 import com.pokecollector.app.data.CollectorRepository
 import com.pokecollector.app.data.local.PokeCollectorDatabase
 import com.pokecollector.app.domain.model.CardLanguage
+import com.pokecollector.app.domain.model.CardCondition
+import com.pokecollector.app.domain.model.CardFinish
+import com.pokecollector.app.domain.model.CardEdition
 import com.pokecollector.app.domain.model.CardPrinting
 import com.pokecollector.app.domain.model.CollectionCopy
 import kotlinx.coroutines.launch
@@ -156,7 +159,7 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
     if (showAddDialog) {
         AddCardDialog(
             onDismiss = { showAddDialog = false },
-            onSave = { cardName, setName, collectorNumber, language, quantity ->
+            onSave = { cardName, setName, collectorNumber, language, finish, edition, condition, quantity ->
                 val setId = setName.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
                 val printingId = UUID.randomUUID().toString()
                 val printing = CardPrinting(
@@ -165,12 +168,15 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
                     setId = setId,
                     setName = setName.trim(),
                     collectorNumber = collectorNumber.trim(),
-                    language = language
+                    language = language,
+                    finish = finish,
+                    edition = edition
                 )
                 val copy = CollectionCopy(
                     copyId = UUID.randomUUID().toString(),
                     printingId = printingId,
-                    quantity = quantity
+                    quantity = quantity,
+                    condition = condition
                 )
                 scope.launch {
                     repository.addToCollection(printing, copy)
@@ -184,7 +190,7 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
 @Composable
 private fun AddCardDialog(
     onDismiss: () -> Unit,
-    onSave: (String, String, String, CardLanguage, Int) -> Unit
+    onSave: (String, String, String, CardLanguage, CardFinish, CardEdition, CardCondition, Int) -> Unit
 ) {
     var cardName by rememberSaveable { mutableStateOf("") }
     var setName by rememberSaveable { mutableStateOf("") }
@@ -192,7 +198,16 @@ private fun AddCardDialog(
     var quantityText by rememberSaveable { mutableStateOf("1") }
     var languageName by rememberSaveable { mutableStateOf(CardLanguage.ENGLISH.name) }
     var languageMenuExpanded by remember { mutableStateOf(false) }
+    var finishName by rememberSaveable { mutableStateOf(CardFinish.UNKNOWN.name) }
+    var editionName by rememberSaveable { mutableStateOf(CardEdition.UNKNOWN.name) }
+    var conditionName by rememberSaveable { mutableStateOf(CardCondition.UNKNOWN.name) }
+    var finishMenuExpanded by remember { mutableStateOf(false) }
+    var editionMenuExpanded by remember { mutableStateOf(false) }
+    var conditionMenuExpanded by remember { mutableStateOf(false) }
     val selectedLanguage = CardLanguage.valueOf(languageName)
+    val selectedFinish = CardFinish.valueOf(finishName)
+    val selectedEdition = CardEdition.valueOf(editionName)
+    val selectedCondition = CardCondition.valueOf(conditionName)
     val quantity = quantityText.toIntOrNull()
     val canSave = cardName.isNotBlank() && setName.isNotBlank() &&
         collectorNumber.isNotBlank() && quantity != null && quantity > 0
@@ -219,6 +234,34 @@ private fun AddCardDialog(
                         }
                     }
                 }
+
+                EnumPicker(
+                    label = "Afwerking",
+                    selected = selectedFinish.name,
+                    options = CardFinish.entries.map { it.name },
+                    expanded = finishMenuExpanded,
+                    onExpand = { finishMenuExpanded = true },
+                    onDismiss = { finishMenuExpanded = false },
+                    onSelect = { finishName = it; finishMenuExpanded = false }
+                )
+                EnumPicker(
+                    label = "Editie",
+                    selected = selectedEdition.name,
+                    options = CardEdition.entries.map { it.name },
+                    expanded = editionMenuExpanded,
+                    onExpand = { editionMenuExpanded = true },
+                    onDismiss = { editionMenuExpanded = false },
+                    onSelect = { editionName = it; editionMenuExpanded = false }
+                )
+                EnumPicker(
+                    label = "Conditie",
+                    selected = selectedCondition.name,
+                    options = CardCondition.entries.map { it.name },
+                    expanded = conditionMenuExpanded,
+                    onExpand = { conditionMenuExpanded = true },
+                    onDismiss = { conditionMenuExpanded = false },
+                    onSelect = { conditionName = it; conditionMenuExpanded = false }
+                )
                 OutlinedTextField(
                     value = quantityText,
                     onValueChange = { quantityText = it.filter(Char::isDigit) },
@@ -228,7 +271,7 @@ private fun AddCardDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(cardName, setName, collectorNumber, selectedLanguage, quantity ?: 1) }, enabled = canSave) {
+            Button(onClick = { onSave(cardName, setName, collectorNumber, selectedLanguage, selectedFinish, selectedEdition, selectedCondition, quantity ?: 1) }, enabled = canSave) {
                 Text("Opslaan")
             }
         },
@@ -236,6 +279,31 @@ private fun AddCardDialog(
             TextButton(onClick = onDismiss) { Text("Annuleren") }
         }
     )
+}
+
+@Composable
+private fun EnumPicker(
+    label: String,
+    selected: String,
+    options: List<String>,
+    expanded: Boolean,
+    onExpand: () -> Unit,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    Box {
+        OutlinedButton(onClick = onExpand, modifier = Modifier.fillMaxWidth()) {
+            Text("$label: ${selected.lowercase().replace('_', ' ')}")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.lowercase().replace('_', ' ')) },
+                    onClick = { onSelect(option) }
+                )
+            }
+        }
+    }
 }
 
 @Composable
