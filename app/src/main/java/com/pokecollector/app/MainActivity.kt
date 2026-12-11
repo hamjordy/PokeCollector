@@ -64,7 +64,7 @@ private val CollectorPanel = Color(0xFF121629)
 private val CollectorAccent = Color(0xFF956BFF)
 private val CollectorMuted = Color(0xFFAAB3C8)
 
-private fun CardLanguage.toTcgDexCode(): String = when (this) {
+private fun CardLanguage.toTcgDexCode(): String? = when (this) {
     CardLanguage.ENGLISH -> "en"
     CardLanguage.JAPANESE -> "ja"
     CardLanguage.SIMPLIFIED_CHINESE -> "zh-cn"
@@ -81,7 +81,7 @@ private fun CardLanguage.toTcgDexCode(): String = when (this) {
     CardLanguage.DUTCH -> "nl"
     CardLanguage.RUSSIAN -> "ru"
     CardLanguage.POLISH -> "pl"
-    CardLanguage.UNKNOWN -> "en"
+    CardLanguage.UNKNOWN -> null
 }
 
 private data class SetSummary(
@@ -466,7 +466,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     }
                 }
             } else if (activeSection == "Sets") {
-                val setSummaries = printings.groupBy { "${it.language.toTcgDexCode()}:${it.setId}" }.map { (setKey, setPrintings) ->
+                val setSummaries = printings.groupBy { "${it.language.toTcgDexCode() ?: "unknown"}:${it.setId}" }.map { (setKey, setPrintings) ->
                     val setId = setPrintings.first().setId
                     val languageCode = setPrintings.first().language.toTcgDexCode()
                     val setCopies = copies.filter { copy -> setPrintings.any { it.id == copy.printingId } }
