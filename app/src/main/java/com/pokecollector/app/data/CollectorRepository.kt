@@ -36,6 +36,6 @@ class CollectorRepository(private val dao: CollectorDao) {
     private fun CollectionCopy.toEntity() = CollectionCopyEntity(copyId, printingId, condition, quantity, isFavorite, notes)
     private fun WishlistEntryEntity.toDomain() = WishlistEntry(printingId, runCatching { WishlistPriority.valueOf(priority) }.getOrDefault(WishlistPriority.NORMAL), targetQuantity, notes)
     private fun WishlistEntry.toEntity() = WishlistEntryEntity(printingId, priority.name, targetQuantity, notes)
-    private fun MarketPriceEntity.toDomain() = MarketPriceObservation(printingId, amount, currencyCode, source, observedAtEpochMillis, condition)
-    private fun MarketPriceObservation.toEntity() = MarketPriceEntity(printingId, amount, currencyCode, source, observedAtEpochMillis, condition)
+    private fun MarketPriceEntity.toDomain() = MarketPriceObservation(printingId, amount, currencyCode, source, observedAtEpochMillis, condition, variant, basis, locale, printingVariant, sampleCount)
+    private fun MarketPriceObservation.toEntity() = MarketPriceEntity(printingId, amount, currencyCode, source, observedAtEpochMillis, condition, variant, basis, locale, printingVariant, sampleCount)
 }
