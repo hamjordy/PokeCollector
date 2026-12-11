@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -220,6 +223,14 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
             }
 
             if (activeSection == "Catalogus") {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Zoek set, kaart, nummer of taal") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
+                )
                 Button(
                     onClick = {
                         scope.launch {
@@ -250,8 +261,13 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                 if (catalogSets.isEmpty()) {
                     Text("Nog geen catalogusdata. Synchroniseer om beschikbare sets op te halen.", color = CollectorMuted, fontSize = 13.sp)
                 } else {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().weight(if (selectedCatalogSetId == null) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(catalogSets, key = { it.languageCode + "-" + it.setId }) { set ->
+                    val matchingSets = catalogSets.filter { set ->
+                        val query = searchQuery.trim()
+                        query.isBlank() || set.name.contains(query, true) ||
+                            set.setId.contains(query, true) || set.languageCode.contains(query, true)
+                    }
+                    LazyColumn(modifier = Modifier.fillMaxWidth().weight(if (selectedCatalogSetId == null) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(matchingSets, key = { it.languageCode + "-" + it.setId }) { set ->
                             Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(set.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 Text("TCGdex • " + set.setId + " • " + set.languageCode.uppercase(), color = CollectorMuted, fontSize = 11.sp)
@@ -283,14 +299,25 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                         } else {
                             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(selectedCards, key = { it.languageCode + "-" + it.cardId }) { card ->
-                                    Row(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(10.dp)).padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(14.dp)).padding(10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        AsyncImage(
+                                            model = card.imageUrl?.let { if (it.endsWith(".webp") || it.endsWith(".png")) it else "$it/high.webp" },
+                                            contentDescription = "Kaartafbeelding van ${card.name}",
+                                            modifier = Modifier.size(width = 76.dp, height = 106.dp).background(Color(0xFF202941), RoundedCornerShape(8.dp)),
+                                            contentScale = ContentScale.Fit
+                                        )
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                            Text(card.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                            Text("#${card.localId} • ${card.category ?: "Type onbekend"} • ${card.rarity ?: "Zeldzaamheid onbekend"}", color = CollectorMuted, fontSize = 11.sp)
+                                            Text(card.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                            Text("#${card.localId} • ${card.category ?: "Type onbekend"}", color = CollectorMuted, fontSize = 10.sp)
+                                            Text(card.rarity ?: "Zeldzaamheid onbekend", color = Color(0xFFD8C17B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                             if (card.hp != null || card.types != null || card.illustrator != null) {
-                                                Text(listOfNotNull(card.hp?.let { "HP $it" }, card.types, card.stage, card.illustrator?.let { "Illustrator: $it" }).joinToString(" • "), color = CollectorMuted, fontSize = 10.sp)
+                                                Text(listOfNotNull(card.hp?.let { "HP $it" }, card.types, card.stage, card.illustrator?.let { "Illustrator: $it" }).joinToString(" • "), color = CollectorMuted, fontSize = 9.sp)
                                             }
                                         }
+                                        Column {
                                         TextButton(onClick = {
                                             scope.launch {
                                                 catalogMessage = "Details van ${card.name} ophalen…"
@@ -302,7 +329,8 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                                     catalogMessage = "Details ophalen mislukt: " + (error.message ?: "onbekende fout")
                                                 }
                                             }
-                                        }) { Text(if (card.rarity != null || card.category != null) "Details vernieuwen" else "Details laden") }
+                                        }) { Text(if (card.rarity != null || card.category != null) "Details" else "Laden") }
+                                        }
                                     }
                                 }
                             }
