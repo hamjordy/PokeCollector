@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.room.Room
 import com.pokecollector.app.data.CollectorRepository
 import com.pokecollector.app.data.TcgDexCatalogSource
+import com.pokecollector.app.ui.MarketValueScreen
 import com.pokecollector.app.data.local.PokeCollectorDatabase
 import com.pokecollector.app.domain.model.CardLanguage
 import com.pokecollector.app.domain.model.CardCondition
