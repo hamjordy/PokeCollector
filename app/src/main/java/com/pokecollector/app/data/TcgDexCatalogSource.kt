@@ -111,6 +111,46 @@ class TcgDexCatalogSource {
             }
         }
 
+    suspend fun fetchCardDetails(languageCode: String, cardId: String, setId: String): CatalogCardEntity =
+        withContext(Dispatchers.IO) {
+            val encodedCardId = java.net.URLEncoder.encode(cardId, "UTF-8").replace("+", "%20")
+            val url = URL("https://api.tcgdex.net/v2/$languageCode/cards/$encodedCardId")
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 25_000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "PokeCollector-Android")
+            }
+            try {
+                if (connection.responseCode !in 200..299) {
+                    throw IllegalStateException("TCGdex gaf HTTP ${connection.responseCode}")
+                }
+                val card = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val types = card.optJSONArray("types")?.toStringArray()?.joinToString(", ")
+                CatalogCardEntity(
+                    languageCode = languageCode,
+                    cardId = card.optString("id", cardId),
+                    setId = setId,
+                    localId = card.optString("localId"),
+                    name = card.optString("name", cardId),
+                    imageUrl = card.optString("image").takeIf { it.isNotBlank() && it != "null" },
+                    category = card.optString("category").takeIf { it.isNotBlank() && it != "null" },
+                    rarity = card.optString("rarity").takeIf { it.isNotBlank() && it != "null" },
+                    hp = card.optString("hp").takeIf { it.isNotBlank() && it != "null" },
+                    types = types,
+                    illustrator = card.optString("illustrator").takeIf { it.isNotBlank() && it != "null" },
+                    stage = card.optString("stage").takeIf { it.isNotBlank() && it != "null" },
+                    suffix = card.optString("suffix").takeIf { it.isNotBlank() && it != "null" }
+                )
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+    private fun JSONArray.toStringArray(): List<String> =
+        buildList { for (index in 0 until length()) add(optString(index)) }
+
     private fun JSONObject.nullableInt(key: String): Int? =
         if (has(key) && !isNull(key)) optInt(key).takeIf { it >= 0 } else null
 }
