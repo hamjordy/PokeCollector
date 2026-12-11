@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -205,7 +206,7 @@ private fun AddCardDialog(
                 OutlinedTextField(value = cardName, onValueChange = { cardName = it }, label = { Text("Kaartnaam") }, singleLine = true)
                 OutlinedTextField(value = setName, onValueChange = { setName = it }, label = { Text("Setnaam") }, singleLine = true)
                 OutlinedTextField(value = collectorNumber, onValueChange = { collectorNumber = it }, label = { Text("Kaartnummer") }, singleLine = true)
-                androidx.compose.material3.Box {
+                Box {
                     OutlinedButton(onClick = { languageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Taal: ${selectedLanguage.name.lowercase().replace('_', ' ')}")
                     }
