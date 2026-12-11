@@ -217,6 +217,37 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                 Text(set.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 Text("TCGdex • " + set.setId + " • " + set.languageCode.uppercase(), color = CollectorMuted, fontSize = 11.sp)
                                 Text("Kaarten: " + (set.totalCardCount?.toString() ?: set.officialCardCount?.toString() ?: "onbekend") + " • Release: " + (set.releaseDate ?: "onbekend"), color = CollectorMuted, fontSize = 12.sp)
+                                val cachedCount = catalogCards.count { it.languageCode == set.languageCode && it.setId == set.setId }
+                                Text("Lokaal opgeslagen: $cachedCount kaarten", color = CollectorMuted, fontSize = 11.sp)
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        selectedCatalogSetId = set.setId
+                                        catalogMessage = "Kaarten van ${set.name} ophalen…"
+                                        try {
+                                            val cards = TcgDexCatalogSource().fetchCardsForSet(set.languageCode, set.setId)
+                                            catalogCardDao.upsertAll(cards)
+                                            catalogMessage = "${cards.size} kaarten van ${set.name} lokaal opgeslagen."
+                                        } catch (error: Exception) {
+                                            catalogMessage = "Kaarten ophalen mislukt: " + (error.message ?: "onbekende fout")
+                                        }
+                                    }
+                                }) { Text(if (selectedCatalogSetId == set.setId) "Kaarten geselecteerd ✓" else "Kaarten laden / bekijken") }
+                            }
+                        }
+                    }
+                    val selectedCards = catalogCards.filter { it.languageCode == "en" && it.setId == selectedCatalogSetId }
+                    if (selectedCatalogSetId != null) {
+                        Text("KAARTEN IN GESELECTEERDE SET", color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        if (selectedCards.isEmpty()) {
+                            Text("Nog geen kaarten geladen voor deze set.", color = CollectorMuted, fontSize = 12.sp)
+                        } else {
+                            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(selectedCards, key = { it.languageCode + "-" + it.cardId }) { card ->
+                                    Row(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(10.dp)).padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(card.name, color = Color.White, fontSize = 13.sp)
+                                        Text("#${card.localId}", color = CollectorMuted, fontSize = 12.sp)
+                                    }
+                                }
                             }
                         }
                     }
