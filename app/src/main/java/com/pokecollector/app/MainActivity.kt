@@ -330,6 +330,45 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                                 }
                                             }
                                         }) { Text(if (card.rarity != null || card.category != null) "Details" else "Laden") }
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                val language = when (card.languageCode.lowercase()) {
+                                                    "ja" -> CardLanguage.JAPANESE
+                                                    "zh-cn" -> CardLanguage.SIMPLIFIED_CHINESE
+                                                    "zh-tw" -> CardLanguage.TRADITIONAL_CHINESE
+                                                    "ko" -> CardLanguage.KOREAN
+                                                    "th" -> CardLanguage.THAI
+                                                    "id" -> CardLanguage.INDONESIAN
+                                                    "fr" -> CardLanguage.FRENCH
+                                                    "de" -> CardLanguage.GERMAN
+                                                    "it" -> CardLanguage.ITALIAN
+                                                    "es" -> CardLanguage.SPANISH
+                                                    "es-mx" -> CardLanguage.LATIN_AMERICAN_SPANISH
+                                                    "pt", "pt-br", "pt-pt" -> CardLanguage.PORTUGUESE
+                                                    "nl" -> CardLanguage.DUTCH
+                                                    "ru" -> CardLanguage.RUSSIAN
+                                                    "pl" -> CardLanguage.POLISH
+                                                    else -> CardLanguage.ENGLISH
+                                                }
+                                                val printingId = "tcgdex:${card.languageCode}:${card.cardId}"
+                                                val setName = catalogSets.firstOrNull { it.languageCode == card.languageCode && it.setId == card.setId }?.name ?: card.setId
+                                                val printing = CardPrinting(
+                                                    id = printingId,
+                                                    cardName = card.name,
+                                                    setId = "${card.languageCode}:${card.setId}",
+                                                    setName = setName,
+                                                    collectorNumber = card.localId,
+                                                    language = language,
+                                                    rarity = card.rarity,
+                                                    sourceIds = mapOf("tcgdex" to card.cardId)
+                                                )
+                                                repository.addToCollection(
+                                                    printing,
+                                                    CollectionCopy(copyId = UUID.randomUUID().toString(), printingId = printingId)
+                                                )
+                                                catalogMessage = "${card.name} toegevoegd aan je collectie."
+                                            }
+                                        }) { Text("＋ Collectie") }
                                         }
                                     }
                                 }
