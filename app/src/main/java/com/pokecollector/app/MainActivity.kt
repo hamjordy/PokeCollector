@@ -193,6 +193,13 @@ private fun PokéCollectorHome(repository: CollectorRepository) {
                                 Text("${printing.setName}  •  ${printing.collectorNumber}  •  ${printing.language.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 12.sp)
                                 Text("Aantal: ${copy.quantity}  •  Conditie: ${copy.condition.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 12.sp)
                                 Text("Afwerking: ${printing.finish.name.lowercase().replace('_', ' ')}  •  Editie: ${printing.edition.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 11.sp)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { scope.launch { repository.saveCopy(copy.copy(isFavorite = !copy.isFavorite)) } }) {
+                                        Text(if (copy.isFavorite) "★ Favoriet" else "☆ Favoriet")
+                                    }
+                                    TextButton(onClick = { if (copy.quantity > 1) scope.launch { repository.saveCopy(copy.copy(quantity = copy.quantity - 1)) } }) { Text("−") }
+                                    TextButton(onClick = { scope.launch { repository.saveCopy(copy.copy(quantity = copy.quantity + 1)) } }) { Text("+") }
+                                }
                             }
                         }
                     }
