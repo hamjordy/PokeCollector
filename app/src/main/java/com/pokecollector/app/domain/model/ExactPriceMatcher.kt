@@ -24,7 +24,7 @@ data class ProviderPriceCandidate(
         require(providerCardId.isNotBlank())
         require(setId.isNotBlank())
         require(collectorNumber.isNotBlank())
-        require(amount >= 0.0)
+        require(amount.isFinite() && amount >= 0.0)
         require(currencyCode.matches(Regex("[A-Z]{3}")))
         require(source.isNotBlank())
         require(observedAtEpochMillis >= 0L)
@@ -40,12 +40,15 @@ object ExactPriceMatcher {
     fun findExact(
         printing: CardPrinting,
         provider: String,
-        candidates: List<ProviderPriceCandidate>
+        candidates: List<ProviderPriceCandidate>,
+        currencyCode: String = "EUR"
     ): ProviderPriceCandidate? {
+        require(currencyCode.matches(Regex("[A-Z]{3}")))
         val expectedProviderId = printing.sourceIds[provider] ?: return null
         return candidates
             .asSequence()
             .filter { it.provider == provider }
+            .filter { it.currencyCode == currencyCode }
             .filter { it.providerCardId == expectedProviderId }
             .filter { it.setId == printing.setId }
             .filter { it.collectorNumber == printing.collectorNumber }
