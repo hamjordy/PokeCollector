@@ -55,6 +55,13 @@ class ExactPriceMatcherTest {
     }
 
     @Test
+    fun refusesDifferentCurrencyAndAllowsRequestedCurrencyOnly() {
+        val usd = quote().copy(currencyCode = "USD")
+        assertNull(ExactPriceMatcher.findExact(printing, "pokemontcgapi", listOf(usd)))
+        assertEquals("USD", ExactPriceMatcher.findExact(printing, "pokemontcgapi", listOf(usd), "USD")?.currencyCode)
+    }
+
+    @Test
     fun refusesQuoteWithoutProviderIdentity() {
         val withoutId = printing.copy(sourceIds = emptyMap())
         assertNull(ExactPriceMatcher.findExact(withoutId, "pokemontcgapi", listOf(quote())))
