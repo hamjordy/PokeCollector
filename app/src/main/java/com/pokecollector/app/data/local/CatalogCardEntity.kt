@@ -16,5 +16,6 @@ data class CatalogCardEntity(
     val types: String? = null,
     val illustrator: String? = null,
     val stage: String? = null,
-    val suffix: String? = null
+    val suffix: String? = null,
+    val variantsJson: String? = null
 )
