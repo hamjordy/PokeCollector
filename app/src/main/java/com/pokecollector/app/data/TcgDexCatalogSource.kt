@@ -141,7 +141,8 @@ class TcgDexCatalogSource {
                     types = types,
                     illustrator = card.optString("illustrator").takeIf { it.isNotBlank() && it != "null" },
                     stage = card.optString("stage").takeIf { it.isNotBlank() && it != "null" },
-                    suffix = card.optString("suffix").takeIf { it.isNotBlank() && it != "null" }
+                    suffix = card.optString("suffix").takeIf { it.isNotBlank() && it != "null" },
+                    variantsJson = card.optJSONObject("variants")?.toString()
                 )
             } finally {
                 connection.disconnect()
