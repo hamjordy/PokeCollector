@@ -62,6 +62,14 @@ class ExactPriceMatcherTest {
     }
 
     @Test
+    fun refusesDifferentPrintingVariant() {
+        val promoPrinting = printing.copy(printingVariant = "W-Promo")
+        assertNull(ExactPriceMatcher.findExact(promoPrinting, "pokemontcgapi", listOf(quote())))
+        val exactPromoQuote = quote().copy(printingVariant = "W-Promo")
+        assertEquals("W-Promo", ExactPriceMatcher.findExact(promoPrinting, "pokemontcgapi", listOf(exactPromoQuote))?.printingVariant)
+    }
+
+    @Test
     fun refusesQuoteWithoutProviderIdentity() {
         val withoutId = printing.copy(sourceIds = emptyMap())
         assertNull(ExactPriceMatcher.findExact(withoutId, "pokemontcgapi", listOf(quote())))
