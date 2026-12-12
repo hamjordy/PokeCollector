@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 
 # One-command Windows setup for the local-only scanner API smoke test.
 # No model, model download, photo upload, firewall rule, or public listener.
-$serviceRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$serviceRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $serviceRoot
 
 function Find-Python {
