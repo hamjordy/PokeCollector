@@ -65,6 +65,8 @@ The example values above are schema placeholders, not actual recognition results
 
 ## Dependency and licence gates
 
+The adapter pins the reviewed source release to package version `1.2.1` and immutable source commit `f5363cb51363078b3e58a568ddededacec24a820`. This does **not** pin the Hugging Face model/index snapshot: that repository revision and every model/index file hash are still required before runtime provisioning. See [CARD_CORPUS_LICENSE_REVIEW.md](CARD_CORPUS_LICENSE_REVIEW.md) for the component-by-component licence inventory and release blockers.
+
 - Pin the upstream source to a reviewed immutable commit, not the moving `main` branch.
 - Pin all transitive runtime dependencies and record model/index hashes.
 - Upstream currently specifies `timm==1.0.30`, PyTorch/torchvision, OpenCV, ONNX Runtime, safetensors, Pillow, NumPy and Hugging Face Hub. Confirm exact compatible versions on the target deployment OS.
