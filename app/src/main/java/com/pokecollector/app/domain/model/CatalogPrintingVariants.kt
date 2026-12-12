@@ -1,7 +1,5 @@
 package com.pokecollector.app.domain.model
 
-import org.json.JSONObject
-
 data class CatalogPrintingVariant(
     val finish: CardFinish,
     val edition: CardEdition,
@@ -14,23 +12,27 @@ data class CatalogPrintingVariant(
 
 object CatalogPrintingVariants {
     fun parse(variantsJson: String?): List<CatalogPrintingVariant> {
-        val flags = variantsJson?.let { runCatching { JSONObject(it) }.getOrNull() }
+        val json = variantsJson?.takeIf { it.isNotBlank() }
             ?: return listOf(CatalogPrintingVariant(CardFinish.UNKNOWN, CardEdition.UNKNOWN, "Variant onbekend"))
+        fun flag(name: String): Boolean {
+            val pattern = Regex("[\\\"]${Regex.escape(name)}[\\\"]\\s*:\\s*(true|false)", RegexOption.IGNORE_CASE)
+            return pattern.find(json)?.groupValues?.getOrNull(1)?.equals("true", ignoreCase = true) == true
+        }
 
         val finishes = buildList {
-            if (flags.optBoolean("normal")) add(CardFinish.NON_HOLO)
-            if (flags.optBoolean("holo")) add(CardFinish.HOLO)
-            if (flags.optBoolean("reverse")) add(CardFinish.REVERSE_HOLO)
+            if (flag("normal")) add(CardFinish.NON_HOLO)
+            if (flag("holo")) add(CardFinish.HOLO)
+            if (flag("reverse")) add(CardFinish.REVERSE_HOLO)
         }.ifEmpty { listOf(CardFinish.UNKNOWN) }
 
-        val editions = if (flags.optBoolean("firstEdition")) {
+        val editions = if (flag("firstEdition")) {
             listOf(CardEdition.FIRST_EDITION)
         } else {
             listOf(CardEdition.UNKNOWN)
         }
 
         val labels = buildList {
-            if (flags.optBoolean("wPromo")) add("W-Promo")
+            if (flag("wPromo")) add("W-Promo")
         }.ifEmpty { listOf("") }
 
         return finishes.flatMap { finish ->
