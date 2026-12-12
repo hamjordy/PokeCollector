@@ -30,14 +30,27 @@ MAX_IMAGE_HEIGHT = 12000
 MIN_IMAGE_EDGE = 64
 MAX_CONCURRENT_REQUESTS = 4
 REQUEST_SOCKET_TIMEOUT_SECONDS = 15
+RATE_LIMIT_CLEANUP_INTERVAL_SECONDS = 60
 _rate_lock = threading.Lock()
 _rate_events: dict[str, deque[float]] = defaultdict(deque)
+_last_rate_cleanup = 0.0
 
 
 def allow_request(client: str, now: float | None = None) -> bool:
     """Small per-process rate limit; production should also limit at the proxy."""
+    global _last_rate_cleanup
     current = time.monotonic() if now is None else now
     with _rate_lock:
+        # Drop inactive client buckets periodically so spoofed/rotating client
+        # addresses cannot grow this in-memory limiter without bound.
+        if current - _last_rate_cleanup >= RATE_LIMIT_CLEANUP_INTERVAL_SECONDS:
+            expired = [
+                address for address, timestamps in _rate_events.items()
+                if not timestamps or current - timestamps[-1] >= RATE_LIMIT_WINDOW_SECONDS
+            ]
+            for address in expired:
+                del _rate_events[address]
+            _last_rate_cleanup = current
         events = _rate_events[client]
         while events and current - events[0] >= RATE_LIMIT_WINDOW_SECONDS:
             events.popleft()
