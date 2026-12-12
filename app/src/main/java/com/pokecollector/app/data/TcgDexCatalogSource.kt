@@ -22,6 +22,9 @@ class TcgDexCatalogSource {
             "en", "fr", "es", "es-mx", "de", "it", "pt", "pt-br", "pt-pt",
             "ja", "ko", "zh-tw", "zh-cn", "id", "th", "nl", "pl", "ru"
         )
+
+        fun isSupportedLanguage(languageCode: String): Boolean =
+            languageCode in supportedLanguageCodes
     }
 
     suspend fun fetchSetsForAllLanguages(): CatalogSetSyncResult {
@@ -37,8 +40,9 @@ class TcgDexCatalogSource {
         return CatalogSetSyncResult(sets, errors)
     }
 
-    suspend fun fetchSets(languageCode: String = "en"): List<CatalogSetEntity> =
-        withContext(Dispatchers.IO) {
+    suspend fun fetchSets(languageCode: String = "en"): List<CatalogSetEntity> {
+        require(isSupportedLanguage(languageCode)) { "Unsupported TCGdex language: $languageCode" }
+        return withContext(Dispatchers.IO) {
             val url = URL("https://api.tcgdex.net/v2/$languageCode/sets")
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -74,9 +78,12 @@ class TcgDexCatalogSource {
                 connection.disconnect()
             }
         }
+    }
 
-    suspend fun fetchCardsForSet(languageCode: String, setId: String): List<CatalogCardEntity> =
-        withContext(Dispatchers.IO) {
+    suspend fun fetchCardsForSet(languageCode: String, setId: String): List<CatalogCardEntity> {
+        require(isSupportedLanguage(languageCode)) { "Unsupported TCGdex language: $languageCode" }
+        require(setId.isNotBlank() && setId.length <= 128) { "Invalid set ID" }
+        return withContext(Dispatchers.IO) {
             val encodedSetId = java.net.URLEncoder.encode(setId, "UTF-8").replace("+", "%20")
             val url = URL("https://api.tcgdex.net/v2/$languageCode/sets/$encodedSetId")
             val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -110,9 +117,13 @@ class TcgDexCatalogSource {
                 connection.disconnect()
             }
         }
+    }
 
-    suspend fun fetchCardDetails(languageCode: String, cardId: String, setId: String): CatalogCardEntity =
-        withContext(Dispatchers.IO) {
+    suspend fun fetchCardDetails(languageCode: String, cardId: String, setId: String): CatalogCardEntity {
+        require(isSupportedLanguage(languageCode)) { "Unsupported TCGdex language: $languageCode" }
+        require(cardId.isNotBlank() && cardId.length <= 160) { "Invalid card ID" }
+        require(setId.isNotBlank() && setId.length <= 128) { "Invalid set ID" }
+        return withContext(Dispatchers.IO) {
             val encodedCardId = java.net.URLEncoder.encode(cardId, "UTF-8").replace("+", "%20")
             val url = URL("https://api.tcgdex.net/v2/$languageCode/cards/$encodedCardId")
             val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -148,6 +159,7 @@ class TcgDexCatalogSource {
                 connection.disconnect()
             }
         }
+    }
 
     private fun JSONArray.toStringArray(): List<String> =
         buildList { for (index in 0 until length()) add(optString(index)) }
