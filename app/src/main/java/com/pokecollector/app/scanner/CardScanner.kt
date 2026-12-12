@@ -1,8 +1,8 @@
 package com.pokecollector.app.scanner
 
 /**
- * Stable boundary around the recognition engine. CardCorpus integration will
- * implement this contract after Android runtime and licence validation.
+ * Stable boundary around the recognition engine. Implementations may use a
+ * local model or a private remote service; callers must preserve manual review.
  */
 interface CardScanner {
     suspend fun scan(image: CapturedCardImage): ScanResult
