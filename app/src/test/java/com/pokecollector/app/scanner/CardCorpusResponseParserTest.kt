@@ -56,4 +56,31 @@ class CardCorpusResponseParserTest {
         assertTrue(result.requiresUserConfirmation)
         assertTrue(result.diagnosticMessage!!.contains("handmatig"))
     }
+    @Test
+    fun rejectsMoreThanFiveCandidatesInsteadOfSilentlyTruncating() {
+        val sixCandidates = (1..6).joinToString(",") { index ->
+            """{"printing_id":"set/$index","similarity":0.9}"""
+        }
+        assertTrue(runCatching {
+            CardCorpusResponseParser.parse(response(candidates = sixCandidates))
+        }.isFailure)
+    }
+
+    @Test
+    fun rejectsMultipleDetectedCardsToAvoidMixingTheirCandidates() {
+        val payload = response().replace(
+            """{"requires_confirmation":true,"candidates":[{"printing_id":"base-set/4","display_name":"Charizard","language_code":"en","similarity":0.97}]}""",
+            """{"requires_confirmation":true,"candidates":[{"printing_id":"base-set/4","similarity":0.97}]},{"requires_confirmation":true,"candidates":[{"printing_id":"jungle/1","similarity":0.91}]}"""
+        )
+        assertTrue(runCatching { CardCorpusResponseParser.parse(payload) }.isFailure)
+    }
+
+    @Test
+    fun duplicatePrintingIdsAreCollapsed() {
+        val duplicateCandidates = """{"printing_id":"set/1","similarity":0.9},{"printing_id":"set/1","similarity":0.8}"""
+        val result = CardCorpusResponseParser.parse(response(candidates = duplicateCandidates))
+        assertEquals(1, result.candidates.size)
+        assertEquals("set/1", result.candidates.single().printingId)
+    }
+
 }
