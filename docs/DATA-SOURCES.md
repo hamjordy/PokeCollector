@@ -62,3 +62,22 @@ Do not purchase a plan or add a production API key automatically. Before product
 ### Current app state
 
 The market-value screen currently calculates an estimated total from manually entered EUR asking-price observations. It is not connected to a live provider. This manual mode remains available as a fallback and must remain clearly labelled.
+
+
+## Catalogue coverage audit — 12 December 2026
+
+The Android catalogue adapter currently requests TCGdex set lists for these 18 locale codes:
+`en`, `fr`, `es`, `es-mx`, `de`, `it`, `pt`, `pt-br`, `pt-pt`, `ja`, `ko`, `zh-tw`, `zh-cn`, `id`, `th`, `nl`, `pl`, `ru`.
+
+This is an integration allowlist, **not proof that TCGdex has complete data for every locale**. The app records empty responses and request errors separately. Catalogue set identity is stored with language code so translated catalogues are not merged accidentally.
+
+The app now audits each downloaded set against the provider's `totalCardCount` (falling back to `officialCardCount`) and reports:
+- sets with no cached card list
+- sets whose cached card count is below the provider count
+- sets matching the provider count
+- sets for which the provider supplies no expected count
+- number of cards with detailed metadata and number with variant metadata
+
+A matching provider count is only a **provider-list completeness check**. It does not prove that every regional release, promo, stamped card, language-specific variant, or physical finish is represented by TCGdex.
+
+TCGdex card detail records expose variant flags such as normal, holo, reverse, first edition and W-Promo where supplied. These flags are retained as source JSON. They must be converted into distinct user-selectable printings before a card is added to a collection; the app must not silently treat the base card record as every possible physical variant.
