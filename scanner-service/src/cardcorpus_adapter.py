@@ -12,6 +12,7 @@ import time
 from typing import Any, Callable
 
 CARD_CORPUS_VERSION = "1.2.1"
+RESPONSE_SCHEMA_VERSION = "1.0"
 CARD_CORPUS_COMMIT = "f5363cb51363078b3e58a568ddededacec24a820"
 
 
@@ -114,7 +115,7 @@ class CardCorpusAdapter:
             raise RuntimeError("CardCorpus returned an unexpected result shape.")
         return {
             "status": "ok",
-            "response_schema_version": "1.0",
+            "response_schema_version": RESPONSE_SCHEMA_VERSION,
             "engine": "cardcorpus",
             "engine_version": CARD_CORPUS_VERSION,
             "engine_commit": CARD_CORPUS_COMMIT,
