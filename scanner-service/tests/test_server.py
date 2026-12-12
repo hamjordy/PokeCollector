@@ -1,7 +1,7 @@
 import base64
 import unittest
 
-from src.server import MAX_IMAGE_BYTES, RATE_LIMIT_REQUESTS, allow_request, validate_image
+from src.server import MAX_IMAGE_BYTES, RATE_LIMIT_REQUESTS, allow_request, image_dimensions, validate_image
 
 
 class ImageValidationTests(unittest.TestCase):
@@ -11,6 +11,20 @@ class ImageValidationTests(unittest.TestCase):
             self.assertTrue(allow_request(client, now=100.0 + index * 0.01))
         self.assertFalse(allow_request(client, now=101.0))
         self.assertTrue(allow_request(client, now=161.0))
+
+    def test_reads_png_dimensions(self):
+        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00\\x00\\x00\\x0dIHDR" + (640).to_bytes(4, "big") + (480).to_bytes(4, "big")
+        self.assertEqual(image_dimensions("image/png", png), (640, 480))
+
+    def test_rejects_tiny_png_dimensions(self):
+        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00\\x00\\x00\\x0dIHDR" + (20).to_bytes(4, "big") + (20).to_bytes(4, "big")
+        with self.assertRaisesRegex(ValueError, "too small"):
+            validate_image("image/png", base64.b64encode(png).decode())
+
+    def test_rejects_excessive_png_dimensions(self):
+        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00\\x00\\x00\\x0dIHDR" + (13000).to_bytes(4, "big") + (500).to_bytes(4, "big")
+        with self.assertRaisesRegex(ValueError, "12000 pixel"):
+            validate_image("image/png", base64.b64encode(png).decode())
 
     def test_accepts_jpeg_signature(self):
         image = b"\xff\xd8\xff" + b"test"
