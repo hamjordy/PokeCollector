@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
             applicationContext,
             PokeCollectorDatabase::class.java,
             "pokecollector.db"
-        ).addMigrations(PokeCollectorDatabase.MIGRATION_1_2, PokeCollectorDatabase.MIGRATION_2_3, PokeCollectorDatabase.MIGRATION_3_4, PokeCollectorDatabase.MIGRATION_4_5, PokeCollectorDatabase.MIGRATION_5_6).build()
+        ).addMigrations(PokeCollectorDatabase.MIGRATION_1_2, PokeCollectorDatabase.MIGRATION_2_3, PokeCollectorDatabase.MIGRATION_3_4, PokeCollectorDatabase.MIGRATION_4_5, PokeCollectorDatabase.MIGRATION_5_6, PokeCollectorDatabase.MIGRATION_6_7).build()
         repository = CollectorRepository(database.collectorDao())
         catalogDao = database.catalogSetDao()
         catalogCardDao = database.catalogCardDao()
