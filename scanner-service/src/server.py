@@ -15,6 +15,11 @@ import time
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from src.cardcorpus_adapter import CardCorpusAdapter
+
+_adapter: CardCorpusAdapter | None = None
+_adapter_lock = threading.Lock()
+
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_REQUEST_BYTES = ((MAX_IMAGE_BYTES + 2) // 3) * 4 + 64 * 1024
 RATE_LIMIT_REQUESTS = 20
@@ -154,18 +159,39 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(body)
             if not isinstance(payload, dict):
                 raise ValueError("Request body must be a JSON object.")
-            validate_image(payload.get("mime_type", ""), payload.get("image_base64", ""))
+            image_bytes = validate_image(payload.get("mime_type", ""), payload.get("image_base64", ""))
         except (json.JSONDecodeError, AttributeError, TypeError, ValueError) as exc:
             self._send(400, {"error": "invalid_image", "message": str(exc)})
             return
 
-        # Do not pretend recognition works until the pinned CardCorpus runtime
-        # and model/index licences have passed validation and the adapter exists.
-        self._send(503, {
-            "error": "inference_not_configured",
-            "message": "CardCorpus inference is not installed on this service yet.",
-            "retryable": False,
-        })
+        # Inference is opt-in and requires a pre-provisioned local model/index.
+        # No model download is triggered by an untrusted HTTP request.
+        global _adapter
+        if os.environ.get("SCANNER_INFERENCE_ENABLED", "").lower() != "true":
+            self._send(503, {
+                "error": "inference_not_configured",
+                "message": "Card recognition is not enabled on this service.",
+                "retryable": False,
+            })
+            return
+        weights_path = os.environ.get("CARD_CORPUS_WEIGHTS_PATH", "")
+        if not weights_path:
+            self._send(503, {"error": "inference_not_configured", "retryable": False})
+            return
+        try:
+            if _adapter is None:
+                with _adapter_lock:
+                    if _adapter is None:
+                        _adapter = CardCorpusAdapter(weights_path)
+            result = _adapter.scan(image_bytes)
+            self._send(200, result)
+        except Exception:
+            # Do not expose local paths, model internals, or uploaded image data.
+            self._send(503, {
+                "error": "inference_unavailable",
+                "message": "Card recognition is temporarily unavailable.",
+                "retryable": True,
+            })
 
     def log_message(self, format: str, *args) -> None:
         # Avoid logging request bodies, tokens, or user image data.
