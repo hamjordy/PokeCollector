@@ -145,6 +145,8 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     val catalogSets by catalogDao.observeCatalogSets().collectAsState(initial = emptyList())
     val catalogCards by catalogCardDao.observeCatalogCards().collectAsState(initial = emptyList())
     val printingsById = remember(printings) { printings.associateBy { it.id } }
+    val catalogSetsByKey = remember(catalogSets) { catalogSets.associateBy { it.languageCode + "-" + it.setId } }
+    val catalogCardsBySet = remember(catalogCards) { catalogCards.groupBy { it.languageCode + "-" + it.setId } }
     val catalogueCoverage = remember(catalogSets, catalogCards) {
         CatalogCoverageAuditor.summarize(CatalogCoverageAuditor.audit(catalogSets, catalogCards))
     }
@@ -436,8 +438,8 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                         query.isBlank() || set.name.contains(query, true) ||
                             set.setId.contains(query, true) || set.languageCode.contains(query, true)
                     }
-                    val cachedCardsBySet = remember(catalogCards) {
-                        catalogCards.groupingBy { it.languageCode + "-" + it.setId }.eachCount()
+                    val cachedCardsBySet = remember(catalogCardsBySet) {
+                        catalogCardsBySet.mapValues { (_, cards) -> cards.size }
                     }
                     if (matchingSets.isEmpty()) {
                         Text("Geen sets gevonden voor deze zoekopdracht.", color = CollectorMuted, fontSize = 12.sp)
@@ -540,7 +542,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                                     val variantId = catalogVariant.identity.lowercase()
                                                         .replace(Regex("[^a-z0-9]+"), "-").trim('-')
                                                     val printingId = "tcgdex:${card.languageCode}:${card.cardId}:$variantId"
-                                                    val setName = catalogSets.firstOrNull { it.languageCode == card.languageCode && it.setId == card.setId }?.name ?: card.setId
+                                                    val setName = catalogSetsByKey[card.languageCode + "-" + card.setId]?.name ?: card.setId
                                                     val printing = CardPrinting(
                                                         id = printingId,
                                                         cardName = card.name,
@@ -573,11 +575,11 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                 val setSummaries = printings.groupBy { "${it.language.toTcgDexCode() ?: "unknown"}:${it.setId}" }.map { (setKey, setPrintings) ->
                     val setId = setPrintings.first().setId
                     val languageCode = setPrintings.first().language.toTcgDexCode()
-                    val setCopies = copies.filter { copy -> setPrintings.any { it.id == copy.printingId } }
-                    val catalogSet = catalogSets.firstOrNull { it.languageCode == languageCode && it.setId == setId }
-                    val expectedCards = catalogSet?.let { set ->
-                        catalogCards.filter { it.languageCode == set.languageCode && it.setId == set.setId }.distinctBy { it.localId }
-                    }.orEmpty()
+                    val setPrintingIds = setPrintings.mapTo(mutableSetOf()) { it.id }
+                    val setCopies = copies.filter { it.printingId in setPrintingIds }
+                    val catalogSet = catalogSetsByKey[(languageCode ?: "unknown") + "-" + setId]
+                    val expectedCards = catalogCardsBySet[(languageCode ?: "unknown") + "-" + setId]
+                        ?.distinctBy { it.localId }.orEmpty()
                     val ownedNumbers = setPrintings.map { it.collectorNumber }.toSet()
                     val ownedInCatalog = expectedCards.count { it.localId in ownedNumbers }
                     SetSummary(
@@ -674,7 +676,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(filteredCopies, key = { it.copyId }) { copy ->
-                        val printing = printings.firstOrNull { it.id == copy.printingId }
+                        val printing = printingsById[copy.printingId]
                         if (printing != null) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(16.dp)).padding(16.dp),
