@@ -672,8 +672,18 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
             onDismiss = { showAddDialog = false },
             onSave = { cardName, setName, collectorNumber, language, finish, edition, condition, quantity ->
                 val setId = setName.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
-                val printingId = UUID.randomUUID().toString()
-                val printing = CardPrinting(
+                // Reuse an existing exact printing so adding another copy does not
+                // create a duplicate catalogue identity.
+                val existingPrinting = printings.firstOrNull { existing ->
+                    existing.cardName.trim().equals(cardName.trim(), ignoreCase = true) &&
+                        existing.setId.trim().equals(setId, ignoreCase = true) &&
+                        existing.collectorNumber.trim().equals(collectorNumber.trim(), ignoreCase = true) &&
+                        existing.language == language &&
+                        existing.finish == finish &&
+                        existing.edition == edition
+                }
+                val printingId = existingPrinting?.id ?: UUID.randomUUID().toString()
+                val printing = existingPrinting ?: CardPrinting(
                     id = printingId,
                     cardName = cardName.trim(),
                     setId = setId,
