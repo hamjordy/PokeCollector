@@ -166,6 +166,13 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     var scanCaptureMessage by rememberSaveable { mutableStateOf("") }
 
     val filteredCopies = remember(copies, printings, searchQuery, filterMode, sortMode) {
+        // A printing is a duplicate when the total owned quantity exceeds one,
+        // including separate collection rows for the same exact printing.
+        val duplicatePrintingIds = copies
+            .groupingBy { it.printingId }
+            .fold(0) { total, copy -> total + copy.quantity }
+            .filterValues { it > 1 }
+            .keys
         val matching = copies.filter { copy ->
             val printing = printings.firstOrNull { it.id == copy.printingId }
             val query = searchQuery.trim()
@@ -184,7 +191,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                 "Favorieten" -> copy.isFavorite
                 "Met notitie" -> !copy.notes.isNullOrBlank()
                 "Zonder notitie" -> copy.notes.isNullOrBlank()
-                "Dubbele exemplaren" -> copy.quantity > 1
+                "Dubbele exemplaren" -> copy.printingId in duplicatePrintingIds
                 else -> true
             }
             matchesSearch && matchesFilter
