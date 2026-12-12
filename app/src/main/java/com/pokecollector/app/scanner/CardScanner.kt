@@ -23,11 +23,11 @@ data class CardCandidate(
     val printingId: String,
     val displayName: String,
     val languageCode: String?,
-    val confidence: Float,
+    val similarity: Float,
     val evidence: Set<MatchEvidence>
 ) {
     init {
-        require(confidence in 0f..1f) { "Confidence must be between 0 and 1." }
+        require(similarity.isFinite() && similarity in 0f..1f) { "Similarity must be a finite value between 0 and 1." }
     }
 }
 
