@@ -614,6 +614,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(printing.cardName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                                         Text("${printing.setName}  •  ${printing.collectorNumber}", color = CollectorMuted, fontSize = 12.sp)
+                                        printing.printingVariant?.let { Text("Variant: $it", color = CollectorAccent, fontSize = 11.sp) }
                                     }
                                     Text("×${copy.quantity}", color = Color(0xFFD8C17B), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                 }
