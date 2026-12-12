@@ -75,5 +75,5 @@ class ModelManifestTests(unittest.TestCase):
             verify_model_manifest(self.manifest_path, self.root)
 
 
-if __ (name__ == "__main__"):
+if __name__ == "__main__":
     unittest.main()
