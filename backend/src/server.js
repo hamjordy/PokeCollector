@@ -76,8 +76,19 @@ export function createPriceProxyServer({ verifyUserToken, provider }) {
     const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
     if (!await verifyUserToken(token)) return sendJson(res, 401, { error: "unauthorized" });
 
-    const subject = token.slice(0, 24);
+    // Rate-limit by the verified JWT subject, not by token bytes: a user can
+    // refresh a valid token and must not receive a fresh quota each time.
+    const verifiedPayload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+    const subject = verifiedPayload.sub;
     const now = Date.now();
+    if (buckets.size > 1_000) {
+      for (const [key, value] of buckets) {
+        if (now - value.start >= 60_000) buckets.delete(key);
+      }
+    }
+    if (!buckets.has(subject) && buckets.size >= 10_000) {
+      return sendJson(res, 503, { error: "rate_limiter_busy" });
+    }
     const bucket = buckets.get(subject) ?? { start: now, count: 0 };
     if (now - bucket.start >= 60_000) { bucket.start = now; bucket.count = 0; }
     bucket.count += 1;
