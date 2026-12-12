@@ -15,7 +15,7 @@ object CatalogPrintingVariants {
         val json = variantsJson?.takeIf { it.isNotBlank() }
             ?: return listOf(CatalogPrintingVariant(CardFinish.UNKNOWN, CardEdition.UNKNOWN, "Variant onbekend"))
         fun flag(name: String): Boolean {
-            val pattern = Regex("[\\\"]${Regex.escape(name)}[\\\"]\\s*:\\s*(true|false)", RegexOption.IGNORE_CASE)
+            val pattern = Regex("\\\"${Regex.escape(name)}\\\"\\s*:\\s*(true|false)", RegexOption.IGNORE_CASE)
             return pattern.find(json)?.groupValues?.getOrNull(1)?.equals("true", ignoreCase = true) == true
         }
 
