@@ -27,6 +27,10 @@ The HTTP handler must not import or load the model at module import time. A futu
 7. Mark a result uncertain when the upstream quality is `unsure`, `likely_wrong`, `printing_unclear` without a decisive pick, or when language verification disagrees.
 8. Return model/index/package version metadata and a clear error if model loading or inference fails.
 
+## Versioned HTTP response contract
+
+The adapter emits `response_schema_version: "1.0"`. It validates upstream detector confidence and candidate similarity as finite numeric values in the 0..1 range, rejects malformed candidate records, and limits the public candidate list to five entries. Similarity remains a ranking signal, never a calibrated probability. Android must reject unsupported schema versions and unknown/missing required candidate identifiers rather than silently adding a card.
+
 ## Proposed HTTP response shape
 
 ```json
