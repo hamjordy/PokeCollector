@@ -14,6 +14,10 @@ import kotlinx.coroutines.flow.map
 
 class CollectorRepository(private val dao: CollectorDao) {
     val printings = dao.observePrintings().map { rows -> rows.map { it.toDomain() } }
+    val collectionSummary = dao.observeCollectionSummary()
+    fun searchPrintings(query: String) = dao.searchPrintings(query.trim()).map { rows ->
+        rows.map { it.toDomain() }
+    }
     val collectionCopies = dao.observeCollectionCopies().map { rows -> rows.map { it.toDomain() } }
     val wishlist = dao.observeWishlist().map { rows -> rows.map { it.toDomain() } }
     val priceObservations = dao.observePriceObservations().map { rows -> rows.map { it.toDomain() } }
