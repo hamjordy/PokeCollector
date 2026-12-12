@@ -6,17 +6,17 @@ $serviceRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $serviceRoot
 
 function Find-Python {
-    foreach ($candidate in @(
-        @{ Command = "py"; Args = @("-3.12", "--version") },
-        @{ Command = "py"; Args = @("-3.11", "--version") },
-        @{ Command = "py"; Args = @("-3.10", "--version") },
-        @{ Command = "python"; Args = @("--version") }
-    )) {
-        $command = Get-Command $candidate.Command -ErrorAction SilentlyContinue
-        if (-not $command) { continue }
-        $output = & $candidate.Command @($candidate.Args) 2>&1
+    $candidates = @(
+        @{ Command = "py"; Prefix = @("-3.12"); VersionArgs = @("-3.12", "--version") },
+        @{ Command = "py"; Prefix = @("-3.11"); VersionArgs = @("-3.11", "--version") },
+        @{ Command = "py"; Prefix = @("-3.10"); VersionArgs = @("-3.10", "--version") },
+        @{ Command = "python"; Prefix = @(); VersionArgs = @("--version") }
+    )
+    foreach ($candidate in $candidates) {
+        if (-not (Get-Command $candidate.Command -ErrorAction SilentlyContinue)) { continue }
+        $output = & $candidate.Command @($candidate.VersionArgs) 2>&1
         if ($LASTEXITCODE -eq 0 -and "$output" -match "Python 3\.(1[0-9]|[2-9][0-9])") {
-            return @{ Command = $candidate.Command; Args = $candidate.Args[0..($candidate.Args.Length - 2)] }
+            return @{ Command = $candidate.Command; Prefix = $candidate.Prefix }
         }
     }
     throw "Python 3.10+ niet gevonden. Installeer Python 3.12 (64-bit) en vink 'Add Python to PATH' aan."
@@ -26,7 +26,7 @@ $python = Find-Python
 $venvPython = Join-Path $serviceRoot ".venv\Scripts\python.exe"
 if (-not (Test-Path $venvPython)) {
     Write-Host "Virtuele Python-omgeving aanmaken..." -ForegroundColor Cyan
-    & $python.Command @($python.Args) -m venv (Join-Path $serviceRoot ".venv")
+    & $python.Command @($python.Prefix) -m venv (Join-Path $serviceRoot ".venv")
     if ($LASTEXITCODE -ne 0) { throw "Aanmaken van de Python-omgeving is mislukt." }
 }
 
