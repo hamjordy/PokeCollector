@@ -1,10 +1,17 @@
 import base64
 import unittest
 
-from src.server import MAX_IMAGE_BYTES, validate_image
+from src.server import MAX_IMAGE_BYTES, RATE_LIMIT_REQUESTS, allow_request, validate_image
 
 
 class ImageValidationTests(unittest.TestCase):
+    def test_rate_limit_allows_twenty_requests_then_blocks(self):
+        client = "unit-test-rate-limit"
+        for index in range(RATE_LIMIT_REQUESTS):
+            self.assertTrue(allow_request(client, now=100.0 + index * 0.01))
+        self.assertFalse(allow_request(client, now=101.0))
+        self.assertTrue(allow_request(client, now=161.0))
+
     def test_accepts_jpeg_signature(self):
         image = b"\xff\xd8\xff" + b"test"
         self.assertEqual(validate_image("image/jpeg", base64.b64encode(image).decode()), image)
