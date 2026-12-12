@@ -137,6 +137,7 @@ class MainActivity : ComponentActivity() {
 private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.pokecollector.app.data.local.CatalogSetDao, catalogCardDao: com.pokecollector.app.data.local.CatalogCardDao, catalogRepository: CatalogRepository) {
     val copies by repository.collectionCopies.collectAsState(initial = emptyList())
     val printings by repository.printings.collectAsState(initial = emptyList())
+    val collectionSummary by repository.collectionSummary.collectAsState(initial = emptyList())
     val wishlist by repository.wishlist.collectAsState(initial = emptyList())
     val priceObservations by repository.priceObservations.collectAsState(initial = emptyList())
     val catalogSets by catalogDao.observeCatalogSets().collectAsState(initial = emptyList())
@@ -178,7 +179,10 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     }
 
     val totalCards = copies.sumOf { it.quantity }
-    val uniqueSets = printings.map { it.setId }.distinct().size
+    // Count only exact printings that have at least one owned copy.
+    val ownedPrintingIds = collectionSummary.map { it.printingId }.toSet()
+    val ownedPrintings = printings.filter { it.id in ownedPrintingIds }
+    val uniqueSets = ownedPrintings.map { it.setId }.distinct().size
 
     Surface(modifier = Modifier.fillMaxSize(), color = CollectorNavy) {
         Column(
@@ -218,7 +222,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     SummaryTile("VERLANGLIJST", wishlist.size.toString(), Modifier.weight(1f))
-                    SummaryTile("UNIEKE PRINTS", printings.size.toString(), Modifier.weight(1f))
+                    SummaryTile("UNIEKE PRINTS IN BEZIT", collectionSummary.size.toString(), Modifier.weight(1f))
                 }
             }
 
@@ -253,7 +257,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text("MIJN KAARTEN", color = Color(0xFFB9ADFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                    Text("$totalCards kaarten • ${printings.size} unieke prints", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("$totalCards kaarten • ${collectionSummary.size} unieke prints", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Text("Beheer je exemplaren, talen, afwerkingen en condities.", color = CollectorMuted, fontSize = 11.sp)
                 }
                 Button(
