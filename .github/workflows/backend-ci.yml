@@ -10,6 +10,11 @@ on:
       - "backend/**"
       - ".github/workflows/backend-ci.yml"
 
+# Avoid spending CI time on commits already superseded by newer changes.
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
