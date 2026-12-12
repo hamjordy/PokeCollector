@@ -170,8 +170,15 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
             val printing = printings.firstOrNull { it.id == copy.printingId }
             val query = searchQuery.trim()
             val matchesSearch = query.isBlank() || printing?.let {
-                it.cardName.contains(query, ignoreCase = true) || it.setName.contains(query, ignoreCase = true) ||
-                    it.collectorNumber.contains(query, ignoreCase = true) || it.language.name.contains(query, ignoreCase = true)
+                it.cardName.contains(query, ignoreCase = true) ||
+                    it.setName.contains(query, ignoreCase = true) ||
+                    it.collectorNumber.contains(query, ignoreCase = true) ||
+                    it.language.name.contains(query, ignoreCase = true) ||
+                    it.finish.name.contains(query, ignoreCase = true) ||
+                    it.edition.name.contains(query, ignoreCase = true) ||
+                    it.printingVariant.orEmpty().contains(query, ignoreCase = true) ||
+                    copy.condition.name.contains(query, ignoreCase = true) ||
+                    copy.notes.orEmpty().contains(query, ignoreCase = true)
             } == true
             val matchesFilter = filterMode == "Alles" || (filterMode == "Favorieten" && copy.isFavorite)
             matchesSearch && matchesFilter
