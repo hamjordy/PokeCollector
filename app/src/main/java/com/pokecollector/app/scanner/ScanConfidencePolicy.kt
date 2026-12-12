@@ -1,33 +1,25 @@
 package com.pokecollector.app.scanner
 
 /**
- * Conservative decision policy shared by scanner implementations.
- * A high visual score alone never silently adds a card when candidates are tied.
+ * Conservative display policy for raw visual-similarity candidates.
+ *
+ * Similarity is a ranking signal, not a calibrated probability. Therefore
+ * every candidate always requires explicit user confirmation before use.
  */
 object ScanConfidencePolicy {
-    const val AUTO_CONFIRM_THRESHOLD = 0.92f
-    const val MINIMUM_DISPLAY_THRESHOLD = 0.45f
-    const val AMBIGUITY_MARGIN = 0.08f
+    const val MINIMUM_DISPLAY_SIMILARITY = 0.45f
 
     fun evaluate(
         candidates: List<CardCandidate>,
         diagnosticMessage: String? = null
     ): ScanResult {
         val ranked = candidates
-            .filter { it.confidence >= MINIMUM_DISPLAY_THRESHOLD }
-            .sortedByDescending { it.confidence }
-
-        val best = ranked.firstOrNull()
-        val second = ranked.getOrNull(1)
-        val ambiguous = best != null && second != null &&
-            (best.confidence - second.confidence) < AMBIGUITY_MARGIN
-        val confirmationRequired = best == null ||
-            best.confidence < AUTO_CONFIRM_THRESHOLD ||
-            ambiguous
+            .filter { it.similarity >= MINIMUM_DISPLAY_SIMILARITY }
+            .sortedByDescending { it.similarity }
 
         return ScanResult(
             candidates = ranked,
-            requiresUserConfirmation = confirmationRequired,
+            requiresUserConfirmation = true,
             diagnosticMessage = diagnosticMessage
         )
     }
