@@ -19,6 +19,9 @@ MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_REQUEST_BYTES = ((MAX_IMAGE_BYTES + 2) // 3) * 4 + 64 * 1024
 RATE_LIMIT_REQUESTS = 20
 RATE_LIMIT_WINDOW_SECONDS = 60
+MAX_IMAGE_WIDTH = 12000
+MAX_IMAGE_HEIGHT = 12000
+MIN_IMAGE_EDGE = 64
 _rate_lock = threading.Lock()
 _rate_events: dict[str, deque[float]] = defaultdict(deque)
 
@@ -51,7 +54,54 @@ def validate_image(mime_type: str, encoded: str) -> bytes:
         raise ValueError("Image exceeds the 8 MiB limit.")
     if not any(image.startswith(signature) for signature in ALLOWED_MIME[mime_type]):
         raise ValueError("Image content does not match its MIME type.")
+    validate_dimensions(mime_type, image)
     return image
+
+
+def image_dimensions(mime_type: str, image: bytes) -> tuple[int, int]:
+    """Read dimensions from image headers without fully decoding the image."""
+    if mime_type == "image/png":
+        if len(image) < 24 or image[12:16] != b"IHDR":
+            raise ValueError("PNG header is incomplete.")
+        width = int.from_bytes(image[16:20], "big")
+        height = int.from_bytes(image[20:24], "big")
+        return width, height
+
+    # JPEG dimensions are stored in a Start Of Frame segment.
+    offset = 2
+    while offset + 4 <= len(image):
+        if image[offset] != 0xFF:
+            offset += 1
+            continue
+        while offset < len(image) and image[offset] == 0xFF:
+            offset += 1
+        if offset >= len(image):
+            break
+        marker = image[offset]
+        offset += 1
+        if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7 or marker == 0x01:
+            continue
+        if offset + 2 > len(image):
+            break
+        segment_length = int.from_bytes(image[offset:offset + 2], "big")
+        if segment_length < 2 or offset + segment_length > len(image):
+            break
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            if segment_length < 7:
+                break
+            height = int.from_bytes(image[offset + 3:offset + 5], "big")
+            width = int.from_bytes(image[offset + 5:offset + 7], "big")
+            return width, height
+        offset += segment_length
+    raise ValueError("JPEG dimensions could not be read.")
+
+
+def validate_dimensions(mime_type: str, image: bytes) -> None:
+    width, height = image_dimensions(mime_type, image)
+    if width < MIN_IMAGE_EDGE or height < MIN_IMAGE_EDGE:
+        raise ValueError("Image dimensions are too small.")
+    if width > MAX_IMAGE_WIDTH or height > MAX_IMAGE_HEIGHT:
+        raise ValueError("Image dimensions exceed the 12000 pixel limit.")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -81,6 +131,9 @@ class Handler(BaseHTTPRequestHandler):
         if not expected or not hmac.compare_digest(supplied, f"Bearer {expected}"):
             self._send(401, {"error": "unauthorized"})
             return
+        if not allow_request(self.client_address[0]):
+            self._send(429, {"error": "rate_limited", "retry_after_seconds": RATE_LIMIT_WINDOW_SECONDS})
+            return
         raw_length = self.headers.get("Content-Length", "")
         try:
             length = int(raw_length)
@@ -99,6 +152,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(400, {"error": "incomplete_request"})
                 return
             payload = json.loads(body)
+            if not isinstance(payload, dict):
+                raise ValueError("Request body must be a JSON object.")
             validate_image(payload.get("mime_type", ""), payload.get("image_base64", ""))
         except (json.JSONDecodeError, AttributeError, TypeError, ValueError) as exc:
             self._send(400, {"error": "invalid_image", "message": str(exc)})
