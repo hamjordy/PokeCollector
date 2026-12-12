@@ -1,4 +1,8 @@
+import os
+import sys
+import types
 import unittest
+from unittest.mock import patch
 from unittest.mock import Mock
 
 from src.cardcorpus_adapter import CardCorpusAdapter, CARD_CORPUS_VERSION, RESPONSE_SCHEMA_VERSION
@@ -61,6 +65,20 @@ class CardCorpusAdapterTests(unittest.TestCase):
         adapter._get_scanner()
         adapter._get_scanner()
         self.assertEqual(calls, ["load"])
+
+
+    def test_upstream_model_load_requires_manifest_path(self):
+        upstream = types.ModuleType("cardcorpus_scanner")
+        upstream.__version__ = CARD_CORPUS_VERSION
+        upstream.Scanner = Mock()
+        torch = types.ModuleType("torch")
+        torch.cuda = types.SimpleNamespace(is_available=lambda: True)
+        adapter = CardCorpusAdapter("/unused-in-test")
+        with patch.dict(sys.modules, {"cardcorpus_scanner": upstream, "torch": torch}):
+            with patch.dict(os.environ, {"CARD_CORPUS_MANIFEST_PATH": ""}):
+                with self.assertRaisesRegex(RuntimeError, "MANIFEST_PATH is required"):
+                    adapter._load_upstream()
+        upstream.Scanner.load.assert_not_called()
 
     def test_rejects_empty_weights_path(self):
         with self.assertRaisesRegex(ValueError, "weights path"):
