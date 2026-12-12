@@ -18,6 +18,12 @@ class CatalogRepository(
     val sets: Flow<List<CatalogSetEntity>> = setDao.observeCatalogSets()
     val cards: Flow<List<CatalogCardEntity>> = cardDao.observeCatalogCards()
 
+    suspend fun syncAllSets(): CatalogSetSyncResult {
+        val result = source.fetchSetsForAllLanguages()
+        result.setsByLanguage.values.filter { it.isNotEmpty() }.forEach { setDao.upsertAll(it) }
+        return result
+    }
+
     suspend fun syncSets(languageCode: String): List<CatalogSetEntity> {
         require(TcgDexCatalogSource.isSupportedLanguage(languageCode)) {
             "Unsupported TCGdex language: $languageCode"
@@ -35,6 +41,15 @@ class CatalogRepository(
         val fetched = source.fetchCardsForSet(languageCode, setId)
         if (fetched.isNotEmpty()) cardDao.upsertAll(fetched)
         return fetched
+    }
+
+    suspend fun saveCardDetails(languageCode: String, cardId: String, setId: String): CatalogCardEntity {
+        require(TcgDexCatalogSource.isSupportedLanguage(languageCode)) {
+            "Unsupported TCGdex language: $languageCode"
+        }
+        val details = source.fetchCardDetails(languageCode, cardId, setId)
+        cardDao.upsertAll(listOf(details))
+        return details
     }
 
     fun observeCardsForSet(languageCode: String, setId: String): Flow<List<CatalogCardEntity>> {
