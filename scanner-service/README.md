@@ -56,17 +56,20 @@ measured on a representative test set.
 The repository includes `windows/run-local.ps1` for a safe first start on a
 Windows 10/11 PC:
 
-1. Install Python 3.10 or newer and ensure `python` is available in PowerShell.
-2. Open PowerShell in the repository and run:
+1. Install Python 3.10 or newer (Python 3.12 64-bit is recommended).
+2. Download the repository ZIP from GitHub and extract it, or clone the repository.
+3. Open PowerShell in the extracted repository folder and run:
 
    ```powershell
    Set-ExecutionPolicy -Scope Process Bypass
-   .\scanner-service\windows\run-local.ps1
+   .\scanner-service\windows\install-and-run.ps1
    ```
 
-3. Open `http://127.0.0.1:8081/health` on that same PC. The response should
+   The script creates an isolated `.venv`, runs the scanner unit tests, checks
+   that port 8081 is free, and starts the service only if the tests pass.
+4. Open `http://127.0.0.1:8081/health` on that same PC. The response should
    report `status: ok` and `inference_ready: false`.
-4. Stop the service with Ctrl+C.
+5. Stop the service with Ctrl+C.
 
 This is only a local health check: the script binds to loopback, creates a
 temporary in-memory API token, and explicitly keeps inference disabled. It
