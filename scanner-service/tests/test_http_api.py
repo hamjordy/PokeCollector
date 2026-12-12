@@ -40,6 +40,11 @@ class ScannerHttpApiTests(unittest.TestCase):
             payload = json.loads(response.read())
         self.assertEqual(payload, {"status": "ok", "inference_ready": False})
 
+    def test_health_ignores_query_parameters(self):
+        with urlopen(f"{self.base_url}/health?utm_source=chatgpt.com", timeout=2) as response:
+            payload = json.loads(response.read())
+        self.assertEqual(payload, {"status": "ok", "inference_ready": False})
+
     def test_scan_rejects_missing_bearer_token(self):
         request = Request(
             f"{self.base_url}/v1/scan",
