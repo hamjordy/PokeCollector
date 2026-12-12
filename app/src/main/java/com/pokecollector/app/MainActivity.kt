@@ -180,7 +180,13 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     copy.condition.name.contains(query, ignoreCase = true) ||
                     copy.notes.orEmpty().contains(query, ignoreCase = true)
             } == true
-            val matchesFilter = filterMode == "Alles" || (filterMode == "Favorieten" && copy.isFavorite)
+            val matchesFilter = when (filterMode) {
+                "Favorieten" -> copy.isFavorite
+                "Met notitie" -> !copy.notes.isNullOrBlank()
+                "Zonder notitie" -> copy.notes.isNullOrBlank()
+                "Dubbele exemplaren" -> copy.quantity > 1
+                else -> true
+            }
             matchesSearch && matchesFilter
         }
         when (sortMode) {
@@ -300,7 +306,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                 Box(modifier = Modifier.weight(1f)) {
                     OutlinedButton(onClick = { filterMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Filter: $filterMode") }
                     DropdownMenu(expanded = filterMenuExpanded, onDismissRequest = { filterMenuExpanded = false }) {
-                        listOf("Alles", "Favorieten").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { filterMode = option; filterMenuExpanded = false }) }
+                        listOf("Alles", "Favorieten", "Met notitie", "Zonder notitie", "Dubbele exemplaren").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { filterMode = option; filterMenuExpanded = false }) }
                     }
                 }
                 Box(modifier = Modifier.weight(1f)) {
