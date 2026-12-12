@@ -45,8 +45,8 @@ class ScannerHttpBoundaryTests(unittest.TestCase):
         # Header-only PNG is sufficient for the disabled-inference boundary:
         # validation reads the signature and IHDR dimensions, not pixel data.
         png = (
-            b"\\x89PNG\\r\\n\\x1a\\n"
-            + b"\\x00\\x00\\x00\\x0dIHDR"
+            b"\x89PNG\r\n\x1a\n"
+            + b"\x00\x00\x00\x0dIHDR"
             + (640).to_bytes(4, "big")
             + (480).to_bytes(4, "big")
         )
@@ -74,7 +74,7 @@ class ScannerHttpBoundaryTests(unittest.TestCase):
             "CARD_CORPUS_WEIGHTS_PATH": "/must/not/be/read",
         }
         with patch.dict(os.environ, env, clear=False):
-             status, payload = self.request(
+            status, payload = self.request(
                 "POST", "/v1/scan", self.valid_payload(), token="test-secret"
             )
         self.assertEqual(status, 503)
