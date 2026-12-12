@@ -78,8 +78,18 @@ export function createPriceProxyServer({ verifyUserToken, provider }) {
 
     // Rate-limit by the verified JWT subject, not by token bytes: a user can
     // refresh a valid token and must not receive a fresh quota each time.
-    const verifiedPayload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
-    const subject = verifiedPayload.sub;
+    // The verifier is the trust boundary. Decode the subject defensively for
+    // quota grouping; test doubles or alternate verifiers may accept opaque tokens.
+    let subject = token.slice(0, 24);
+    try {
+      const payloadPart = token.split(".")[1];
+      if (payloadPart) {
+        const payload = JSON.parse(Buffer.from(payloadPart, "base64url").toString("utf8"));
+        if (typeof payload.sub === "string" && payload.sub.length > 0) subject = payload.sub;
+      }
+    } catch {
+      // Keep the opaque-token fallback; verification has already succeeded.
+    }
     const now = Date.now();
     if (buckets.size > 1_000) {
       for (const [key, value] of buckets) {
