@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { pathToFileURL } from "node:url";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_PRINTINGS = 50;
@@ -101,7 +102,9 @@ export function createPriceProxyServer({ verifyUserToken, provider }) {
   });
 }
 
-if (process.env.NODE_ENV !== "test") {
+// Only start the HTTP listener when this file is executed directly.
+// Test runners import this module and must never start a second server.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const secret = process.env.APP_JWT_SECRET;
   const port = Number(process.env.PORT ?? 8787);
   const verifyUserToken = createHs256Verifier(secret);
