@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.room.Room
 import com.pokecollector.app.data.CollectorRepository
+import com.pokecollector.app.data.CatalogRepository
 import com.pokecollector.app.data.TcgDexCatalogSource
 import com.pokecollector.app.ui.MarketValueScreen
 import com.pokecollector.app.data.local.PokeCollectorDatabase
@@ -100,6 +101,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var repository: CollectorRepository
     private lateinit var catalogDao: com.pokecollector.app.data.local.CatalogSetDao
     private lateinit var catalogCardDao: com.pokecollector.app.data.local.CatalogCardDao
+    private lateinit var catalogRepository: CatalogRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,6 +113,7 @@ class MainActivity : ComponentActivity() {
         repository = CollectorRepository(database.collectorDao())
         catalogDao = database.catalogSetDao()
         catalogCardDao = database.catalogCardDao()
+        catalogRepository = CatalogRepository(TcgDexCatalogSource(), catalogDao, catalogCardDao)
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
@@ -121,14 +124,14 @@ class MainActivity : ComponentActivity() {
                 onBackground = Color.White,
                 onSurface = Color.White
             )) {
-                PokéCollectorHome(repository, catalogDao, catalogCardDao)
+                PokéCollectorHome(repository, catalogDao, catalogCardDao, catalogRepository)
             }
         }
     }
 }
 
 @Composable
-private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.pokecollector.app.data.local.CatalogSetDao, catalogCardDao: com.pokecollector.app.data.local.CatalogCardDao) {
+private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.pokecollector.app.data.local.CatalogSetDao, catalogCardDao: com.pokecollector.app.data.local.CatalogCardDao, catalogRepository: CatalogRepository) {
     val copies by repository.collectionCopies.collectAsState(initial = emptyList())
     val printings by repository.printings.collectAsState(initial = emptyList())
     val wishlist by repository.wishlist.collectAsState(initial = emptyList())
@@ -286,8 +289,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                             catalogSyncing = true
                             catalogMessage = "Setcatalogi in alle ondersteunde talen ophalen…"
                             try {
-                                val result = TcgDexCatalogSource().fetchSetsForAllLanguages()
-                                catalogDao.upsertAll(result.setsByLanguage.values.flatten())
+                                val result = catalogRepository.syncAllSets()
                                 val totalSets = result.setsByLanguage.values.sumOf { it.size }
                                 val populated = result.setsByLanguage.filterValues { it.isNotEmpty() }.keys
                                 val empty = result.setsByLanguage.filterValues { it.isEmpty() }.keys
@@ -331,8 +333,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                 languageSets.forEachIndexed { index, set ->
                                     catalogMessage = "Kaartlijsten ophalen: ${index + 1}/${languageSets.size} • ${set.name}"
                                     try {
-                                        val cards = TcgDexCatalogSource().fetchCardsForSet(set.languageCode, set.setId)
-                                        catalogCardDao.upsertAll(cards)
+                                        val cards = catalogRepository.syncCardsForSet(set.languageCode, set.setId)
                                         loaded += cards.size
                                     } catch (_: Exception) {
                                         failed++
@@ -370,8 +371,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                         selectedCatalogLanguageCode = set.languageCode
                                         catalogMessage = "Kaarten van ${set.name} ophalen…"
                                         try {
-                                            val cards = TcgDexCatalogSource().fetchCardsForSet(set.languageCode, set.setId)
-                                            catalogCardDao.upsertAll(cards)
+                                            val cards = catalogRepository.syncCardsForSet(set.languageCode, set.setId)
                                             catalogMessage = "${cards.size} kaarten van ${set.name} lokaal opgeslagen."
                                         } catch (error: Exception) {
                                             catalogMessage = "Kaarten ophalen mislukt: " + (error.message ?: "onbekende fout")
@@ -424,8 +424,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                             scope.launch {
                                                 catalogMessage = "Details van ${card.name} ophalen…"
                                                 try {
-                                                    val details = TcgDexCatalogSource().fetchCardDetails(card.languageCode, card.cardId, card.setId)
-                                                    catalogCardDao.upsertAll(listOf(details))
+                                                    val details = catalogRepository.saveCardDetails(card.languageCode, card.cardId, card.setId)
                                                     catalogMessage = "Kaartdetails van ${card.name} opgeslagen."
                                                 } catch (error: Exception) {
                                                     catalogMessage = "Details ophalen mislukt: " + (error.message ?: "onbekende fout")
