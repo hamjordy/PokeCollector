@@ -60,6 +60,7 @@ import com.pokecollector.app.domain.model.CollectionCopy
 import com.pokecollector.app.domain.model.MarketPriceObservation
 import com.pokecollector.app.domain.model.WishlistEntry
 import com.pokecollector.app.domain.model.CatalogCoverageAuditor
+import com.pokecollector.app.domain.model.CatalogPrintingVariants
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -445,45 +446,52 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                                 }
                                             }
                                         }) { Text(if (card.rarity != null || card.category != null) "Details" else "Laden") }
-                                        TextButton(onClick = {
-                                            scope.launch {
-                                                val language = when (card.languageCode.lowercase()) {
-                                                    "ja" -> CardLanguage.JAPANESE
-                                                    "zh-cn" -> CardLanguage.SIMPLIFIED_CHINESE
-                                                    "zh-tw" -> CardLanguage.TRADITIONAL_CHINESE
-                                                    "ko" -> CardLanguage.KOREAN
-                                                    "th" -> CardLanguage.THAI
-                                                    "id" -> CardLanguage.INDONESIAN
-                                                    "fr" -> CardLanguage.FRENCH
-                                                    "de" -> CardLanguage.GERMAN
-                                                    "it" -> CardLanguage.ITALIAN
-                                                    "es" -> CardLanguage.SPANISH
-                                                    "es-mx" -> CardLanguage.LATIN_AMERICAN_SPANISH
-                                                    "pt", "pt-br", "pt-pt" -> CardLanguage.PORTUGUESE
-                                                    "nl" -> CardLanguage.DUTCH
-                                                    "ru" -> CardLanguage.RUSSIAN
-                                                    "pl" -> CardLanguage.POLISH
-                                                    else -> CardLanguage.ENGLISH
+                                        CatalogPrintingVariants.parse(card.variantsJson).forEach { catalogVariant ->
+                                            TextButton(onClick = {
+                                                scope.launch {
+                                                    val language = when (card.languageCode.lowercase()) {
+                                                        "ja" -> CardLanguage.JAPANESE
+                                                        "zh-cn" -> CardLanguage.SIMPLIFIED_CHINESE
+                                                        "zh-tw" -> CardLanguage.TRADITIONAL_CHINESE
+                                                        "ko" -> CardLanguage.KOREAN
+                                                        "th" -> CardLanguage.THAI
+                                                        "id" -> CardLanguage.INDONESIAN
+                                                        "fr" -> CardLanguage.FRENCH
+                                                        "de" -> CardLanguage.GERMAN
+                                                        "it" -> CardLanguage.ITALIAN
+                                                        "es" -> CardLanguage.SPANISH
+                                                        "es-mx" -> CardLanguage.LATIN_AMERICAN_SPANISH
+                                                        "pt", "pt-br", "pt-pt" -> CardLanguage.PORTUGUESE
+                                                        "nl" -> CardLanguage.DUTCH
+                                                        "ru" -> CardLanguage.RUSSIAN
+                                                        "pl" -> CardLanguage.POLISH
+                                                        else -> CardLanguage.ENGLISH
+                                                    }
+                                                    val variantId = catalogVariant.identity.lowercase()
+                                                        .replace(Regex("[^a-z0-9]+"), "-").trim('-')
+                                                    val printingId = "tcgdex:${card.languageCode}:${card.cardId}:$variantId"
+                                                    val setName = catalogSets.firstOrNull { it.languageCode == card.languageCode && it.setId == card.setId }?.name ?: card.setId
+                                                    val printing = CardPrinting(
+                                                        id = printingId,
+                                                        cardName = card.name,
+                                                        setId = "${card.languageCode}:${card.setId}",
+                                                        setName = setName,
+                                                        collectorNumber = card.localId,
+                                                        language = language,
+                                                        rarity = card.rarity,
+                                                        finish = catalogVariant.finish,
+                                                        edition = catalogVariant.edition,
+                                                        sourceIds = mapOf("tcgdex" to card.cardId),
+                                                        printingVariant = catalogVariant.label
+                                                    )
+                                                    repository.addToCollection(
+                                                        printing,
+                                                        CollectionCopy(copyId = UUID.randomUUID().toString(), printingId = printingId)
+                                                    )
+                                                    catalogMessage = "${card.name} (${catalogVariant.label}) toegevoegd aan je collectie."
                                                 }
-                                                val printingId = "tcgdex:${card.languageCode}:${card.cardId}"
-                                                val setName = catalogSets.firstOrNull { it.languageCode == card.languageCode && it.setId == card.setId }?.name ?: card.setId
-                                                val printing = CardPrinting(
-                                                    id = printingId,
-                                                    cardName = card.name,
-                                                    setId = "${card.languageCode}:${card.setId}",
-                                                    setName = setName,
-                                                    collectorNumber = card.localId,
-                                                    language = language,
-                                                    rarity = card.rarity,
-                                                    sourceIds = mapOf("tcgdex" to card.cardId)
-                                                )
-                                                repository.addToCollection(
-                                                    printing,
-                                                    CollectionCopy(copyId = UUID.randomUUID().toString(), printingId = printingId)
-                                                )
-                                                catalogMessage = "${card.name} toegevoegd aan je collectie."
-                                            }
-                                        }) { Text("＋ Collectie") }
+                                            }) { Text("＋ ${catalogVariant.label}") }
+                                        }
                                         }
                                     }
                                 }
