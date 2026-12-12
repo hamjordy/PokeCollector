@@ -54,7 +54,7 @@ def verify_model_manifest(manifest_path: str | Path, assets_root: str | Path) ->
             raise ModelManifestError("Each manifest file entry must be an object.")
         relative = entry.get("path")
         expected = entry.get("sha256")
-        if not isinstance(relative, str) or not relative or relative in seen:
+        if not isinstance(relative, str) or not relative or relative in seen or "\\\\" in relative:
             raise ModelManifestError("Manifest file paths must be unique non-empty strings.")
         seen.add(relative)
         if not isinstance(expected, str) or not _SHA256.fullmatch(expected):
@@ -64,7 +64,7 @@ def verify_model_manifest(manifest_path: str | Path, assets_root: str | Path) ->
         # Reject symlinks in every component, even if they resolve inside root.
         current = root
         for part in Path(relative).parts:
-            if part in ("..", ".") or (len(part) >= 2 and part[1] == ":"):
+            if part in ("..", ".") or part in ("/", "\\\\") or (len(part) >= 2 and part[1] == ":"):
                 raise ModelManifestError("Manifest paths must be relative and stay inside assets_root.")
             current = current / part
             if current.is_symlink():
