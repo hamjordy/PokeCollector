@@ -198,7 +198,12 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
         }
         when (sortMode) {
             "Set" -> matching.sortedBy { copy -> printings.firstOrNull { it.id == copy.printingId }?.setName?.lowercase().orEmpty() }
-            "Aantal" -> matching.sortedByDescending { it.quantity }
+            "Kaartnummer" -> matching.sortedWith(
+                compareBy<CollectionCopy> { copy -> printings.firstOrNull { it.id == copy.printingId }?.collectorNumber.orEmpty() }
+                    .thenBy { copy -> printings.firstOrNull { it.id == copy.printingId }?.cardName?.lowercase().orEmpty() }
+            )
+            "Aantal (laag-hoog)" -> matching.sortedBy { it.quantity }
+            "Aantal (hoog-laag)" -> matching.sortedByDescending { it.quantity }
             else -> matching.sortedBy { copy -> printings.firstOrNull { it.id == copy.printingId }?.cardName?.lowercase().orEmpty() }
         }
     }
@@ -319,7 +324,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                 Box(modifier = Modifier.weight(1f)) {
                     OutlinedButton(onClick = { sortMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Sorteer: $sortMode") }
                     DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
-                        listOf("Naam", "Set", "Aantal").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { sortMode = option; sortMenuExpanded = false }) }
+                        listOf("Naam", "Set", "Kaartnummer", "Aantal (laag-hoog)", "Aantal (hoog-laag)").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { sortMode = option; sortMenuExpanded = false }) }
                     }
                 }
             }
