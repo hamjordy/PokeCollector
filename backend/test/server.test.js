@@ -19,8 +19,16 @@ async function withServer(options, run) {
   const server = createPriceProxyServer(options);
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
-  try { await run("http://127.0.0.1:" + address.port); }
-  finally { await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
+  try {
+    await run("http://127.0.0.1:" + address.port);
+  } finally {
+    // Node's fetch keeps HTTP connections alive; close them so server.close()
+    // cannot leave the test process waiting for idle keep-alive sockets.
+    server.closeAllConnections();
+    await new Promise((resolve, reject) =>
+      server.close(error => error ? reject(error) : resolve())
+    );
+  }
 }
 
 test("health endpoint reports provider is not configured", async () => {
