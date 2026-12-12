@@ -1,7 +1,7 @@
 # PokéCollector private scanner service
 
 This is the first server-side integration boundary for the selected CardCorpus
-scanner. It is deliberately **not a working card-recognition service yet**.
+scanner. It now contains a lazy CardCorpus adapter, but recognition remains **disabled by default** until a compatible local model/index is provisioned and licence gates are cleared.
 
 ## Current behaviour
 
@@ -10,7 +10,7 @@ scanner. It is deliberately **not a working card-recognition service yet**.
   and `image_base64`.
 - Only JPEG/PNG signatures are accepted; decoded images are limited to 8 MiB.
 - Uploaded bytes are validated in memory and are not written to disk.
-- A valid scan currently returns HTTP 503 `inference_not_configured`.
+- A valid scan returns HTTP 503 `inference_not_configured` unless `SCANNER_INFERENCE_ENABLED=true` and `CARD_CORPUS_WEIGHTS_PATH` points to a pre-provisioned local model/index. No request can trigger a model download.
 
 ## Run locally
 
