@@ -53,5 +53,30 @@ class CardCorpusAdapterTests(unittest.TestCase):
             CardCorpusAdapter("")
 
 
+    def test_response_has_explicit_schema_version(self):
+        result = self.adapter.scan(b"not-used-by-fake")
+        self.assertEqual(result["response_schema_version"], "1.0")
+        self.assertEqual(result["engine_version"], CARD_CORPUS_VERSION)
+
+    def test_rejects_similarity_outside_unit_interval(self):
+        card = {"candidates": [{"sim": 1.2}]}
+        with self.assertRaisesRegex(RuntimeError, "similarity"):
+            self.adapter._card(card, 0)
+
+    def test_rejects_non_finite_detector_confidence(self):
+        card = {"conf": float("nan"), "candidates": []}
+        with self.assertRaisesRegex(RuntimeError, "detector confidence"):
+            self.adapter._card(card, 0)
+
+    def test_limits_candidate_payload_to_five_ranked_items(self):
+        card = {"candidates": [{"sim": 0.9 - index / 100} for index in range(8)]}
+        mapped = self.adapter._card(card, 0)
+        self.assertEqual(len(mapped["candidates"]), 5)
+
+    def test_rejects_malformed_candidate_entries(self):
+        card = {"candidates": ["not-an-object"]}
+        with self.assertRaisesRegex(RuntimeError, "unexpected shape"):
+            self.adapter._card(card, 0)
+
 if __name__ == "__main__":
     unittest.main()
