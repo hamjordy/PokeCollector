@@ -45,3 +45,41 @@ Track top-1 exact-print match, top-k candidate recall, wrong-language rate, fals
 ## Release rule
 
 No silent auto-add on uncertain matches. A wrong exact-print identification is a data-integrity defect, not merely a cosmetic scanner issue.
+
+
+## CardCorpus Android integration decision (12 December 2026)
+
+The upstream reference implementation has been inspected. It is a Python 3.10+ package, not an Android SDK or hosted inference API. Its declared runtime includes PyTorch/torchvision, timm, safetensors, OpenCV, Hugging Face Hub, ONNX Runtime and ONNX. The first run downloads roughly 572 MB of model weights and index. The repository code is Apache-2.0, but the model card assigns the matcher weights the separate DINOv3 License; weights and dataset/index terms must be reviewed independently before redistribution or commercial deployment.
+
+### Chosen integration path
+
+Do not embed the Python environment or download model weights into the Android APK. Keep CameraX capture and the Kotlin `CardScanner` interface in Android. Put the reference scanner in a separately deployable Python inference service, initially self-hosted/private, behind an authenticated API. The Android app must only upload a scan after explicit user action and clear consent. The service returns structured candidate records; Android maps them into `CardCandidate`, runs `ScanConfidencePolicy`, and presents a confirmation screen. Manual catalogue search remains available when the service is offline, rejects a photo, or returns uncertain candidates.
+
+This is an integration decision, not a claim that a service has been deployed. No scan is currently sent to CardCorpus or any remote endpoint, and the current camera screen only captures a local image.
+
+### Required service contract
+
+- Accept one JPEG/PNG image with a strict size limit and a request-selected catalogue/language scope.
+- Validate MIME type, decoded dimensions, file size, authentication, rate limit and request timeout before inference.
+- Run CardCorpus with the default catalogue scope first; do not blindly use `catalogs="all"` because the upstream documentation reports a material wrong-language increase for all-catalog matching.
+- Return every detected card with top candidates, dataset print address, language, number, variant, similarity, quality/verification flags and detection box. Preserve upstream evidence; do not collapse similarity into a falsely calibrated probability.
+- Include model/index version, processing time, and explicit warnings for unsupported/unknown prints.
+- Do not persist uploaded photos by default. Keep temporary files isolated and delete them after inference, including error paths.
+- Never auto-add a card based on a similarity score alone. Apply the conservative client policy and require confirmation for ambiguous results.
+
+### Mobile acceptance gates
+
+1. Reproduce upstream example results on the pinned model/index version.
+2. Add contract tests for empty result, multiple cards, wrong-language warning, uncertain print, timeout, malformed response and server unavailable.
+3. Test a real Android device over Wi-Fi and mobile data; measure upload time separately from inference time.
+4. Verify no photo upload occurs before explicit scan action and no image is retained after completion.
+5. Benchmark server cold start, peak RAM/VRAM, CPU fallback, concurrent requests and cost before public rollout.
+6. Re-check model, index, image and dataset licences before shipping or hosting commercially.
+
+### Current implementation status
+
+- CameraX capture: implemented and Android CI verified.
+- Kotlin scanner interface and conservative candidate policy: implemented with unit tests.
+- CardCorpus Python runtime in an Android app: rejected as the initial approach due to its heavyweight Python/native dependency stack.
+- Private inference service, authenticated transport, response mapping and result-confirmation UI: not implemented yet.
+- Card recognition in the app: not available yet.
