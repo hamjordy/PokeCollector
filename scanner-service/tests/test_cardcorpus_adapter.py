@@ -38,6 +38,20 @@ class CardCorpusAdapterTests(unittest.TestCase):
         self.assertEqual(candidate["similarity"], 0.91)
         self.assertNotIn("confidence", candidate)
 
+    def test_auto_device_prefers_cuda_when_available(self):
+        self.assertEqual(CardCorpusAdapter._select_device("auto", True), "cuda")
+
+    def test_auto_device_falls_back_to_cpu(self):
+        self.assertEqual(CardCorpusAdapter._select_device("auto", False), "cpu")
+
+    def test_explicit_cuda_fails_when_unavailable(self):
+        with self.assertRaisesRegex(RuntimeError, "CUDA was requested"):
+            CardCorpusAdapter._select_device("cuda", False)
+
+    def test_rejects_unknown_device(self):
+        with self.assertRaisesRegex(RuntimeError, "CARD_CORPUS_DEVICE"):
+            CardCorpusAdapter._select_device("tpu", False)
+
     def test_loads_scanner_only_once(self):
         calls = []
         adapter = CardCorpusAdapter(
