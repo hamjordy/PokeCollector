@@ -100,19 +100,20 @@ class ScannerHttpBoundaryTests(unittest.TestCase):
         self.assertIsNone(server._adapter)
 
     def test_scan_rejects_non_object_json_body(self):
-        connection = HTTPConnection(*self.base_url, timeout=3)
-        connection.request(
-            "POST",
-            "/v1/scan",
-            body='["not", "an", "object"]',
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": "Bearer test-secret",
-            },
-        )
-        response = connection.getresponse()
-        payload = json.loads(response.read())
-        connection.close()
+        with patch.dict(os.environ, {"SCANNER_API_TOKEN": "test-secret"}, clear=False):
+            connection = HTTPConnection(*self.base_url, timeout=3)
+            connection.request(
+                "POST",
+                "/v1/scan",
+                body='["not", "an", "object"]',
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer test-secret",
+                },
+            )
+            response = connection.getresponse()
+            payload = json.loads(response.read())
+            connection.close()
         self.assertEqual(response.status, 400)
         self.assertEqual(payload["error"], "invalid_image")
 
