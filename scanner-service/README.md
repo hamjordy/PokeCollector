@@ -61,7 +61,7 @@ Windows 10/11 PC:
 
    ```powershell
    Set-ExecutionPolicy -Scope Process Bypass
-   .\\scanner-service\\windows\\run-local.ps1
+   .\scanner-service\windows\run-local.ps1
    ```
 
 3. Open `http://127.0.0.1:8081/health` on that same PC. The response should
