@@ -147,6 +147,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     }
     val scope = rememberCoroutineScope()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var copyToDelete by remember { mutableStateOf<CollectionCopy?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var filterMode by rememberSaveable { mutableStateOf("Alles") }
     var sortMode by rememberSaveable { mutableStateOf("Naam") }
@@ -647,6 +648,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                         Text(if (copy.isFavorite) "★ Favoriet" else "☆ Favoriet")
                                     }
                                     TextButton(onClick = { if (copy.quantity > 1) scope.launch { repository.saveCopy(copy.copy(quantity = copy.quantity - 1)) } }) { Text("−") }
+                                    TextButton(onClick = { copyToDelete = copy }) { Text("Verwijder exemplaar") }
                                     TextButton(onClick = { scope.launch { repository.saveCopy(copy.copy(quantity = copy.quantity + 1)) } }) { Text("+") }
                                     TextButton(onClick = {
                                         scope.launch {
@@ -666,6 +668,29 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     }
 
             }
+
+    if (copyToDelete != null) {
+        val deletingCopy = copyToDelete!!
+        AlertDialog(
+            onDismissRequest = { copyToDelete = null },
+            title = { Text("Exemplaar verwijderen?") },
+            text = { Text("Dit exemplaar wordt definitief uit je collectie verwijderd. Andere exemplaren van dezelfde print blijven behouden.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            repository.removeCopy(deletingCopy.copyId)
+                            copyToDelete = null
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB94B63))
+                ) { Text("Verwijderen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { copyToDelete = null }) { Text("Annuleren") }
+            }
+        )
+    }
 
     if (showAddDialog) {
         AddCardDialog(
