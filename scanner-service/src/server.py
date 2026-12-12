@@ -14,6 +14,7 @@ import threading
 import time
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
 from threading import BoundedSemaphore
 
 from src.cardcorpus_adapter import CardCorpusAdapter
@@ -143,13 +144,13 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
-        if self.path != "/health":
+        if urlsplit(self.path).path != "/health":
             self._send(404, {"error": "not_found"})
             return
         self._send(200, {"status": "ok", "inference_ready": False})
 
     def do_POST(self) -> None:
-        if self.path != "/v1/scan":
+        if urlsplit(self.path).path != "/v1/scan":
             self._send(404, {"error": "not_found"})
             return
         expected = os.environ.get("SCANNER_API_TOKEN", "")
