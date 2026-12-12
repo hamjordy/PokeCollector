@@ -148,6 +148,8 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     val scope = rememberCoroutineScope()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var copyToDelete by remember { mutableStateOf<CollectionCopy?>(null) }
+    var copyForNotes by remember { mutableStateOf<CollectionCopy?>(null) }
+    var notesDraft by rememberSaveable { mutableStateOf("") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var filterMode by rememberSaveable { mutableStateOf("Alles") }
     var sortMode by rememberSaveable { mutableStateOf("Naam") }
@@ -649,6 +651,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                     }
                                     TextButton(onClick = { if (copy.quantity > 1) scope.launch { repository.saveCopy(copy.copy(quantity = copy.quantity - 1)) } }) { Text("−") }
                                     TextButton(onClick = { copyToDelete = copy }) { Text("Verwijder exemplaar") }
+                                    TextButton(onClick = { copyForNotes = copy; notesDraft = copy.notes }) { Text(if (copy.notes.isBlank()) "＋ Notitie" else "Notitie bewerken") }
                                     TextButton(onClick = { scope.launch { repository.saveCopy(copy.copy(quantity = copy.quantity + 1)) } }) { Text("+") }
                                     TextButton(onClick = {
                                         scope.launch {
@@ -668,6 +671,38 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     }
 
             }
+
+    if (copyForNotes != null) {
+        val editingCopy = copyForNotes!!
+        AlertDialog(
+            onDismissRequest = { copyForNotes = null },
+            title = { Text("Notitie bij exemplaar") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Bewaar bijvoorbeeld aankoopdatum, winkel, kaartfoutje of extra conditiedetails.")
+                    OutlinedTextField(
+                        value = notesDraft,
+                        onValueChange = { notesDraft = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Persoonlijke notitie") },
+                        minLines = 3,
+                        maxLines = 5
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    scope.launch {
+                        repository.saveCopy(editingCopy.copy(notes = notesDraft.trim()))
+                        copyForNotes = null
+                    }
+                }) { Text("Notitie opslaan") }
+            },
+            dismissButton = {
+                TextButton(onClick = { copyForNotes = null }) { Text("Annuleren") }
+            }
+        )
+    }
 
     if (copyToDelete != null) {
         val deletingCopy = copyToDelete!!
