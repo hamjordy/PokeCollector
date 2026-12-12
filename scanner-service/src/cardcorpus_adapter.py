@@ -1,0 +1,107 @@
+"""Lazy, in-memory adapter for the reviewed CardCorpus scanner API.
+
+Inference remains opt-in. The HTTP service must not load weights at import time.
+"""
+from __future__ import annotations
+
+import io
+import os
+import threading
+import time
+from typing import Any, Callable
+
+CARD_CORPUS_VERSION = "1.2.1"
+CARD_CORPUS_COMMIT = "f5363cb51363078b3e58a568ddededacec24a820"
+
+
+class CardCorpusAdapter:
+    def __init__(
+        self,
+        weights_path: str,
+        scanner_factory: Callable[[], Any] | None = None,
+    ) -> None:
+        if not weights_path:
+            raise ValueError("A local CardCorpus weights path is required.")
+        self.weights_path = weights_path
+        self.scanner_factory = scanner_factory or self._load_upstream
+        self._scanner: Any | None = None
+        self._load_lock = threading.Lock()
+        self._inference_lock = threading.Lock()
+
+    def _load_upstream(self) -> Any:
+        from cardcorpus_scanner import Scanner, __version__
+
+        if __version__ != CARD_CORPUS_VERSION:
+            raise RuntimeError(
+                f"Expected cardcorpus-scanner {CARD_CORPUS_VERSION}, got {__version__}."
+            )
+        if not os.path.isdir(self.weights_path):
+            raise RuntimeError("Configured CardCorpus weights directory does not exist.")
+        return Scanner.load(self.weights_path, device="cpu")
+
+    def _get_scanner(self) -> Any:
+        if self._scanner is None:
+            with self._load_lock:
+                if self._scanner is None:
+                    self._scanner = self.scanner_factory()
+        return self._scanner
+
+    @staticmethod
+    def _candidate(candidate: dict[str, Any]) -> dict[str, Any]:
+        # Keep raw similarity separate from any probability/confidence concept.
+        return {
+            "printing_id": candidate.get("print"),
+            "variant_id": candidate.get("variant"),
+            "display_name": candidate.get("name"),
+            "set_name": candidate.get("set_name"),
+            "collector_number": candidate.get("number"),
+            "language_code": candidate.get("language"),
+            "similarity": candidate.get("sim"),
+        }
+
+    @classmethod
+    def _card(cls, card: dict[str, Any], index: int) -> dict[str, Any]:
+        candidates = [
+            cls._candidate(item)
+            for item in (card.get("candidates") or [])
+            if isinstance(item, dict)
+        ]
+        quality = card.get("quality")
+        language_check = card.get("language_check")
+        # No automatic collection writes. Similarity is not calibrated.
+        return {
+            "box": card.get("box", index),
+            "detector_confidence": card.get("conf"),
+            "quality": quality,
+            "language_check": language_check,
+            "number_read": card.get("number_read"),
+            "candidates": candidates,
+            "requires_confirmation": True,
+        }
+
+    def scan(self, image_bytes: bytes) -> dict[str, Any]:
+        from PIL import Image, ImageOps
+
+        started = time.monotonic()
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            image = ImageOps.exif_transpose(source).convert("RGB")
+        # The upstream pipeline is CPU-heavy; serialize calls per process to
+        # bound memory use and avoid unsafe concurrent model execution.
+        with self._inference_lock:
+            result = self._get_scanner().scan(image)
+        if not isinstance(result, dict) or not isinstance(result.get("cards"), list):
+            raise RuntimeError("CardCorpus returned an unexpected result shape.")
+        return {
+            "status": "ok",
+            "engine": "cardcorpus",
+            "engine_version": CARD_CORPUS_VERSION,
+            "engine_commit": CARD_CORPUS_COMMIT,
+            "index_version": os.environ.get("CARD_CORPUS_INDEX_VERSION"),
+            "processing_ms": round((time.monotonic() - started) * 1000),
+            "cards": [
+                self._card(card, index)
+                for index, card in enumerate(result["cards"])
+                if isinstance(card, dict)
+            ],
+            "warnings": ["All matches require user confirmation; similarity is not a probability."],
+        }
