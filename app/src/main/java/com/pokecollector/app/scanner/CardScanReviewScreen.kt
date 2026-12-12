@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
+import java.util.Locale
+
 /**
  * Human review surface for parsed scanner candidates.
  * The caller decides what a confirmed candidate does; this component never
