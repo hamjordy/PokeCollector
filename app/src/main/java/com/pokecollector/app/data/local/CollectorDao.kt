@@ -12,6 +12,33 @@ interface CollectorDao {
     @Query("SELECT * FROM card_printings ORDER BY cardName COLLATE NOCASE")
     fun observePrintings(): Flow<List<CardPrintingEntity>>
 
+    /** Search exact printing records locally; no network request is needed. */
+    @Query("""
+        SELECT * FROM card_printings
+        WHERE instr(lower(cardName), lower(:query)) > 0
+           OR instr(lower(setName), lower(:query)) > 0
+           OR instr(lower(collectorNumber), lower(:query)) > 0
+           OR instr(lower(id), lower(:query)) > 0
+        ORDER BY cardName COLLATE NOCASE, setName COLLATE NOCASE
+        LIMIT 100
+    """)
+    fun searchPrintings(query: String): Flow<List<CardPrintingEntity>>
+
+    @Query("""
+        SELECT p.id AS printingId,
+               p.cardName AS cardName,
+               p.setName AS setName,
+               p.language AS language,
+               SUM(c.quantity) AS totalQuantity,
+               COUNT(c.copyId) AS copyCount,
+               SUM(CASE WHEN c.isFavorite = 1 THEN 1 ELSE 0 END) AS favoriteCopyCount
+        FROM card_printings AS p
+        INNER JOIN collection_copies AS c ON c.printingId = p.id
+        GROUP BY p.id, p.cardName, p.setName, p.language
+        ORDER BY p.cardName COLLATE NOCASE, p.setName COLLATE NOCASE
+    """)
+    fun observeCollectionSummary(): Flow<List<CollectionPrintingSummary>>
+
     @Query("SELECT * FROM collection_copies ORDER BY copyId")
     fun observeCollectionCopies(): Flow<List<CollectionCopyEntity>>
 
