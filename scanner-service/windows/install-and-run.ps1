@@ -14,8 +14,15 @@ function Find-Python {
     )
     foreach ($candidate in $candidates) {
         if (-not (Get-Command $candidate.Command -ErrorAction SilentlyContinue)) { continue }
-        $output = & $candidate.Command @($candidate.VersionArgs) 2>&1
-        if ($LASTEXITCODE -eq 0 -and "$output" -match "Python 3\.(1[0-9]|[2-9][0-9])") {
+        try {
+            $output = & $candidate.Command @($candidate.VersionArgs) 2>&1
+            $exitCode = $LASTEXITCODE
+        } catch {
+            # PowerShell 5.1 can turn py.exe's "no suitable runtime" stderr
+            # into a terminating NativeCommandError when ErrorActionPreference=Stop.
+            continue
+        }
+        if ($exitCode -eq 0 -and "$output" -match "Python 3\.(1[0-9]|[2-9][0-9])") {
             return @{ Command = $candidate.Command; Prefix = $candidate.Prefix }
         }
     }
