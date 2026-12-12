@@ -662,7 +662,6 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     }
 
             }
-    }
 
     if (showAddDialog) {
         AddCardDialog(
