@@ -67,6 +67,30 @@ test("rejects malformed printing identity", async () => {
   });
 });
 
+test("rate limit is shared across refreshed tokens for the same user", async () => {
+  let tokenVersion = 0;
+  const verify = async token => {
+    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+    return payload.sub === "same-user" && payload.aud === "pokecollector-api" && payload.exp > Math.floor(Date.now() / 1000);
+  };
+  await withServer({ verifyUserToken: verify, provider: { lookup: async () => ({ quotes: [] }) } }, async base => {
+    for (let i = 0; i < 30; i++) {
+      const token = tokenFor({ sub: "same-user", aud: "pokecollector-api", exp: Math.floor(Date.now() / 1000) + 60 + tokenVersion++ });
+      const response = await fetch(base + "/v1/prices/lookup", {
+        method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+        body: JSON.stringify({ currency: "EUR", printings: [printing] })
+      });
+      assert.equal(response.status, 200);
+    }
+    const refreshedToken = tokenFor({ sub: "same-user", aud: "pokecollector-api", exp: Math.floor(Date.now() / 1000) + 600 });
+    const limited = await fetch(base + "/v1/prices/lookup", {
+      method: "POST", headers: { authorization: "Bearer " + refreshedToken, "content-type": "application/json" },
+      body: JSON.stringify({ currency: "EUR", printings: [printing] })
+    });
+    assert.equal(limited.status, 429);
+  });
+});
+
 test("HS256 verifier checks signature, audience and expiry", async () => {
   const verify = createHs256Verifier(secret);
   assert.equal(await verify(tokenFor()), true);
