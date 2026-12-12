@@ -5,6 +5,7 @@ Inference remains opt-in. The HTTP service must not load weights at import time.
 from __future__ import annotations
 
 import io
+import math
 import os
 import threading
 import time
@@ -61,11 +62,31 @@ class CardCorpusAdapter:
 
     @classmethod
     def _card(cls, card: dict[str, Any], index: int) -> dict[str, Any]:
-        candidates = [
-            cls._candidate(item)
-            for item in (card.get("candidates") or [])
-            if isinstance(item, dict)
-        ]
+        raw_candidates = card.get("candidates") or []
+        if not isinstance(raw_candidates, list):
+            raise RuntimeError("CardCorpus candidate list has an unexpected shape.")
+        candidates = []
+        for item in raw_candidates[:5]:
+            if not isinstance(item, dict):
+                raise RuntimeError("CardCorpus candidate has an unexpected shape.")
+            similarity = item.get("sim")
+            if similarity is not None and (
+                isinstance(similarity, bool)
+                or not isinstance(similarity, (int, float))
+                or not math.isfinite(similarity)
+                or not 0 <= similarity <= 1
+            ):
+                raise RuntimeError("CardCorpus similarity is outside the expected range.")
+            candidates.append(cls._candidate(item))
+        if "conf" in card:
+            confidence = card["conf"]
+            if confidence is not None and (
+                isinstance(confidence, bool)
+                or not isinstance(confidence, (int, float))
+                or not math.isfinite(confidence)
+                or not 0 <= confidence <= 1
+            ):
+                raise RuntimeError("CardCorpus detector confidence is outside the expected range.")
         quality = card.get("quality")
         language_check = card.get("language_check")
         # No automatic collection writes. Similarity is not calibrated.
@@ -93,6 +114,7 @@ class CardCorpusAdapter:
             raise RuntimeError("CardCorpus returned an unexpected result shape.")
         return {
             "status": "ok",
+            "response_schema_version": "1.0",
             "engine": "cardcorpus",
             "engine_version": CARD_CORPUS_VERSION,
             "engine_commit": CARD_CORPUS_COMMIT,
