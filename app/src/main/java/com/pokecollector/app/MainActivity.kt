@@ -436,13 +436,19 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                         query.isBlank() || set.name.contains(query, true) ||
                             set.setId.contains(query, true) || set.languageCode.contains(query, true)
                     }
+                    val cachedCardsBySet = remember(catalogCards) {
+                        catalogCards.groupingBy { it.languageCode + "-" + it.setId }.eachCount()
+                    }
+                    if (matchingSets.isEmpty()) {
+                        Text("Geen sets gevonden voor deze zoekopdracht.", color = CollectorMuted, fontSize = 12.sp)
+                    }
                     LazyColumn(modifier = Modifier.fillMaxWidth().weight(if (selectedCatalogSetId == null) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(matchingSets, key = { it.languageCode + "-" + it.setId }) { set ->
                             Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(set.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 Text("TCGdex • " + set.setId + " • " + set.languageCode.uppercase(), color = CollectorMuted, fontSize = 11.sp)
                                 Text("Kaarten: " + (set.totalCardCount?.toString() ?: set.officialCardCount?.toString() ?: "onbekend") + " • Release: " + (set.releaseDate ?: "onbekend"), color = CollectorMuted, fontSize = 12.sp)
-                                val cachedCount = catalogCards.count { it.languageCode == set.languageCode && it.setId == set.setId }
+                                val cachedCount = cachedCardsBySet[set.languageCode + "-" + set.setId] ?: 0
                                 Text("Lokaal opgeslagen: $cachedCount kaarten • Taal: ${set.languageCode.uppercase()}", color = CollectorMuted, fontSize = 11.sp)
                                 TextButton(onClick = {
                                     scope.launch {
