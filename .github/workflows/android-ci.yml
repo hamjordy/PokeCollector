@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest run for a branch; superseded commits should not
+# queue redundant APK builds while a newer commit is already being tested.
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   debug-build:
     name: Debug build and unit tests
