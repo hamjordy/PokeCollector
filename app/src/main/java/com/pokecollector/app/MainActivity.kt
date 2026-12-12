@@ -49,6 +49,7 @@ import androidx.room.Room
 import com.pokecollector.app.data.CollectorRepository
 import com.pokecollector.app.data.CatalogRepository
 import com.pokecollector.app.data.TcgDexCatalogSource
+import com.pokecollector.app.scanner.ScannerCaptureScreen
 import com.pokecollector.app.ui.MarketValueScreen
 import com.pokecollector.app.data.local.PokeCollectorDatabase
 import com.pokecollector.app.domain.model.CardLanguage
@@ -156,6 +157,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     var selectedCatalogSetId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedCatalogLanguageCode by rememberSaveable { mutableStateOf("en") }
     var expandedMissingSet by rememberSaveable { mutableStateOf<String?>(null) }
+    var scanCaptureMessage by rememberSaveable { mutableStateOf("") }
 
     val filteredCopies = remember(copies, printings, searchQuery, filterMode, sortMode) {
         val matching = copies.filter { copy ->
@@ -221,7 +223,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("Collectie", "Catalogus", "Sets", "Verlanglijst", "Waarde").forEach { section ->
+                listOf("Collectie", "Catalogus", "Sets", "Scanner", "Verlanglijst", "Waarde").forEach { section ->
                     if (activeSection == section) {
                         Button(onClick = { activeSection = section }, modifier = Modifier.weight(1f)) { Text(section) }
                     } else {
@@ -230,6 +232,18 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                 }
             }
 
+            if (activeSection == "Scanner") {
+                ScannerCaptureScreen(
+                    onImageCaptured = { image ->
+                        scanCaptureMessage = "Foto vastgelegd (${image.bytes.size} bytes). Kaartidentificatie volgt zodra CardCorpus is aangesloten."
+                    }
+                )
+                if (scanCaptureMessage.isNotBlank()) {
+                    Text(scanCaptureMessage, color = CollectorAccent, fontSize = 12.sp)
+                }
+            }
+
+            if (activeSection != "Scanner") {
             if (activeSection == "Collectie") {
                 Column(
                     modifier = Modifier.fillMaxWidth().background(
@@ -645,6 +659,9 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                 }
             }
         }
+    }
+
+            }
     }
 
     if (showAddDialog) {
