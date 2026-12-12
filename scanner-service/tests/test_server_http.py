@@ -83,5 +83,39 @@ class ScannerHttpBoundaryTests(unittest.TestCase):
         self.assertIsNone(server._adapter)
 
 
+    def test_scan_stays_disabled_when_flag_is_true_but_weights_path_is_missing(self):
+        server._adapter = None
+        env = {
+            "SCANNER_API_TOKEN": "test-secret",
+            "SCANNER_INFERENCE_ENABLED": "true",
+            "CARD_CORPUS_WEIGHTS_PATH": "",
+        }
+        with patch.dict(os.environ, env, clear=False):
+            status, payload = self.request(
+                "POST", "/v1/scan", self.valid_payload(), token="test-secret"
+            )
+        self.assertEqual(status, 503)
+        self.assertEqual(payload["error"], "inference_not_configured")
+        self.assertFalse(payload["retryable"])
+        self.assertIsNone(server._adapter)
+
+    def test_scan_rejects_non_object_json_body(self):
+        connection = HTTPConnection(*self.base_url, timeout=3)
+        connection.request(
+            "POST",
+            "/v1/scan",
+            body='["not", "an", "object"]',
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": "Bearer test-secret",
+            },
+        )
+        response = connection.getresponse()
+        payload = json.loads(response.read())
+        connection.close()
+        self.assertEqual(response.status, 400)
+        self.assertEqual(payload["error"], "invalid_image")
+
+
 if __name__ == "__main__":
     unittest.main()
