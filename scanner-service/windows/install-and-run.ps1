@@ -1,0 +1,61 @@
+$ErrorActionPreference = "Stop"
+
+# One-command Windows setup for the local-only scanner API smoke test.
+# No model, model download, photo upload, firewall rule, or public listener.
+$serviceRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+Set-Location $serviceRoot
+
+function Find-Python {
+    foreach ($candidate in @(
+        @{ Command = "py"; Args = @("-3.12", "--version") },
+        @{ Command = "py"; Args = @("-3.11", "--version") },
+        @{ Command = "py"; Args = @("-3.10", "--version") },
+        @{ Command = "python"; Args = @("--version") }
+    )) {
+        $command = Get-Command $candidate.Command -ErrorAction SilentlyContinue
+        if (-not $command) { continue }
+        $output = & $candidate.Command @($candidate.Args) 2>&1
+        if ($LASTEXITCODE -eq 0 -and "$output" -match "Python 3\.(1[0-9]|[2-9][0-9])") {
+            return @{ Command = $candidate.Command; Args = $candidate.Args[0..($candidate.Args.Length - 2)] }
+        }
+    }
+    throw "Python 3.10+ niet gevonden. Installeer Python 3.12 (64-bit) en vink 'Add Python to PATH' aan."
+}
+
+$python = Find-Python
+$venvPython = Join-Path $serviceRoot ".venv\Scripts\python.exe"
+if (-not (Test-Path $venvPython)) {
+    Write-Host "Virtuele Python-omgeving aanmaken..." -ForegroundColor Cyan
+    & $python.Command @($python.Args) -m venv (Join-Path $serviceRoot ".venv")
+    if ($LASTEXITCODE -ne 0) { throw "Aanmaken van de Python-omgeving is mislukt." }
+}
+
+Write-Host "Scanner-tests uitvoeren..." -ForegroundColor Cyan
+& $venvPython -m unittest discover -s tests -v
+if ($LASTEXITCODE -ne 0) { throw "De scanner-tests zijn niet geslaagd. De server wordt niet gestart." }
+
+$listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 8081)
+try {
+    $listener.Start()
+    $listener.Stop()
+} catch {
+    throw "Poort 8081 is al in gebruik. Sluit de andere toepassing of kies later een vrije poort."
+}
+
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+$env:SCANNER_API_TOKEN = [Convert]::ToBase64String($bytes)
+$env:SCANNER_HOST = "127.0.0.1"
+$env:SCANNER_PORT = "8081"
+$env:SCANNER_INFERENCE_ENABLED = "false"
+
+Write-Host ""
+Write-Host "PokéCollector scanner lokale testserver" -ForegroundColor Green
+Write-Host "Health-check: http://127.0.0.1:8081/health"
+Write-Host "AI-herkenning: UIT (er wordt geen model geladen)"
+Write-Host "Netwerktoegang: alleen deze pc"
+Write-Host "Stoppen: Ctrl+C"
+Write-Host ""
+
+& $venvPython -m src.server
