@@ -14,6 +14,7 @@ import threading
 import time
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import BoundedSemaphore
 
 from src.cardcorpus_adapter import CardCorpusAdapter
 
@@ -27,6 +28,8 @@ RATE_LIMIT_WINDOW_SECONDS = 60
 MAX_IMAGE_WIDTH = 12000
 MAX_IMAGE_HEIGHT = 12000
 MIN_IMAGE_EDGE = 64
+MAX_CONCURRENT_REQUESTS = 4
+REQUEST_SOCKET_TIMEOUT_SECONDS = 15
 _rate_lock = threading.Lock()
 _rate_events: dict[str, deque[float]] = defaultdict(deque)
 
@@ -111,6 +114,11 @@ def validate_dimensions(mime_type: str, image: bytes) -> None:
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "PokeCollectorScanner/0.1"
+
+    def setup(self) -> None:
+        super().setup()
+        # Prevent clients from holding a worker indefinitely while sending a body.
+        self.connection.settimeout(REQUEST_SOCKET_TIMEOUT_SECONDS)
 
     def _send(self, status: int, payload: dict) -> None:
         body = json.dumps(payload).encode("utf-8")
@@ -198,10 +206,46 @@ class Handler(BaseHTTPRequestHandler):
         super().log_message(format, *args)
 
 
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """Bound worker creation so concurrent uploads cannot exhaust the host."""
+
+    daemon_threads = True
+    request_queue_size = 16
+
+    def __init__(self, server_address, request_handler_class):
+        self._request_slots = BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
+        super().__init__(server_address, request_handler_class)
+
+    def process_request(self, request, client_address) -> None:
+        if not self._request_slots.acquire(blocking=False):
+            try:
+                request.sendall(
+                    b"HTTP/1.1 503 Service Unavailable\\r\\n"
+                    b"Connection: close\\r\\n"
+                    b"Content-Length: 0\\r\\n\\r\\n"
+                )
+            except OSError:
+                pass
+            finally:
+                self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._request_slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._request_slots.release()
+
+
 def main() -> None:
     host = os.environ.get("SCANNER_HOST", "127.0.0.1")
     port = int(os.environ.get("SCANNER_PORT", "8081"))
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    BoundedThreadingHTTPServer((host, port), Handler).serve_forever()
 
 
 if __name__ == "__main__":
