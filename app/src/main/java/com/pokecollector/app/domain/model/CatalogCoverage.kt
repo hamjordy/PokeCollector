@@ -47,7 +47,7 @@ object CatalogCoverageAuditor {
         val state = when {
             setCards.isEmpty() -> SetCatalogState.NOT_SYNCED
             expected == null -> SetCatalogState.COUNT_UNKNOWN
-            setCards.size >= expected -> SetCatalogState.COMPLETE
+            setCards.size == expected -> SetCatalogState.COMPLETE
             else -> SetCatalogState.INCOMPLETE
         }
         SetCatalogCoverage(
