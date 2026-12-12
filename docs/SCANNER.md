@@ -81,7 +81,10 @@ This is an integration decision, not a claim that a service has been deployed. N
 - CameraX capture: implemented and Android CI verified.
 - Kotlin scanner interface and conservative candidate policy: implemented with unit tests.
 - CardCorpus Python runtime in an Android app: rejected as the initial approach due to its heavyweight Python/native dependency stack.
-- Private inference service, authenticated transport, response mapping and result-confirmation UI: not implemented yet.
+- Private inference service code: implemented as a deployable service scaffold, but not deployed and inference remains disabled until licensed model/index files are provisioned.
+- Android HTTPS transport: implemented in `CardCorpusHttpScanner`; endpoint, short-lived token provider and per-scan consent are injected. The transport is not yet instantiated by the app.
+- Response parsing and candidate review UI: implemented; candidates remain suggestions and require explicit confirmation.
+- End-to-end Android connection: not yet wired or tested against a live service. No endpoint or token is configured in the app, and no card photo is uploaded.
 - Card recognition in the app: not available yet.
 
 
