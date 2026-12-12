@@ -13,25 +13,25 @@ class ImageValidationTests(unittest.TestCase):
         self.assertTrue(allow_request(client, now=161.0))
 
     def test_reads_png_dimensions(self):
-        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00\\x00\\x00\\x0dIHDR" + (640).to_bytes(4, "big") + (480).to_bytes(4, "big")
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\x0dIHDR" + (640).to_bytes(4, "big") + (480).to_bytes(4, "big")
         self.assertEqual(image_dimensions("image/png", png), (640, 480))
 
     def test_rejects_tiny_png_dimensions(self):
-        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00\\x00\\x00\\x0dIHDR" + (20).to_bytes(4, "big") + (20).to_bytes(4, "big")
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\x0dIHDR" + (20).to_bytes(4, "big") + (20).to_bytes(4, "big")
         with self.assertRaisesRegex(ValueError, "too small"):
             validate_image("image/png", base64.b64encode(png).decode())
 
     def test_rejects_excessive_png_dimensions(self):
-        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00\\x00\\x00\\x0dIHDR" + (13000).to_bytes(4, "big") + (500).to_bytes(4, "big")
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\x0dIHDR" + (13000).to_bytes(4, "big") + (500).to_bytes(4, "big")
         with self.assertRaisesRegex(ValueError, "12000 pixel"):
             validate_image("image/png", base64.b64encode(png).decode())
 
     def test_accepts_jpeg_signature(self):
-        image = b"\xff\xd8\xff" + b"test"
+        image = b"\xff\xd8\xff\xc0\x00\x11\x08\x01\xe0\x02\x80\x03\x01\x11\x00\x02\x11\x00\x03\x11\x00\xff\xd9"
         self.assertEqual(validate_image("image/jpeg", base64.b64encode(image).decode()), image)
 
     def test_accepts_png_signature(self):
-        image = b"\x89PNG\r\n\x1a\n" + b"test"
+        image = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\x0dIHDR" + (640).to_bytes(4, "big") + (480).to_bytes(4, "big")
         self.assertEqual(validate_image("image/png", base64.b64encode(image).decode()), image)
 
     def test_rejects_mime_mismatch(self):
