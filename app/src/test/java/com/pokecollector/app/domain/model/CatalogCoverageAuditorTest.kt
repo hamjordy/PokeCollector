@@ -28,6 +28,19 @@ class CatalogCoverageAuditorTest {
     }
 
     @Test
+    fun flagsOverCountAsIncompleteInsteadOfClaimingComplete() {
+        val set = CatalogSetEntity("en", "unexpected", "Unexpected", 1, 1, null)
+        val cards = listOf(
+            CatalogCardEntity("en", "unexpected-1", "unexpected", "1", "A", null),
+            CatalogCardEntity("en", "unexpected-2", "unexpected", "2", "B", null)
+        )
+
+        val report = CatalogCoverageAuditor.audit(listOf(set), cards).single()
+
+        assertEquals(SetCatalogState.INCOMPLETE, report.state)
+    }
+
+    @Test
     fun reportsDetailsAndVariantCoverageSeparately() {
         val set = CatalogSetEntity("en", "base", "Base", 2, 2, null)
         val cards = listOf(
