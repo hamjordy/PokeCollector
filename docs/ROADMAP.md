@@ -60,3 +60,17 @@
 
 ## Later
 - iOS client after Android product and data contracts are stable.
+
+
+## Catalogue implementation progress — 12 December 2026
+
+- [x] TCGdex adapter for the supported language/locale allowlist.
+- [x] Language-separated set and card persistence in Room.
+- [x] Synchronize set lists and card lists, with per-language request failures surfaced.
+- [x] Fetch and cache extended card details, including provider variant flags.
+- [x] Audit cached card counts against provider set counts; distinguish complete, incomplete, not-yet-synced and unknown-count sets.
+- [ ] Verify real-world coverage for every locale and historical release against independent checklists.
+- [ ] Convert provider variant flags into distinct, selectable printing records before collection add.
+- [ ] Add explicit regional promo/stamp/edition reconciliation where provider data is incomplete.
+
+**Important:** a green Android build confirms compilation and automated tests only. It does not certify TCGdex's worldwide catalogue completeness. Do not publish a 100% catalogue claim based on provider counts alone.
