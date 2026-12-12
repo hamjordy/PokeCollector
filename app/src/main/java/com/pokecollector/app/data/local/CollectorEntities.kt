@@ -18,7 +18,8 @@ data class CardPrintingEntity(
     val rarity: String?,
     val finish: CardFinish,
     val edition: CardEdition,
-    val sourceIds: Map<String, String>
+    val sourceIds: Map<String, String>,
+    val printingVariant: String? = null
 )
 
 @Entity(tableName = "collection_copies")
