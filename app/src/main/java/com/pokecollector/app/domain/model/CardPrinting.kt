@@ -14,7 +14,8 @@ data class CardPrinting(
     val rarity: String? = null,
     val finish: CardFinish = CardFinish.UNKNOWN,
     val edition: CardEdition = CardEdition.UNKNOWN,
-    val sourceIds: Map<String, String> = emptyMap()
+    val sourceIds: Map<String, String> = emptyMap(),
+    val printingVariant: String? = null
 )
 
 enum class CardLanguage {
