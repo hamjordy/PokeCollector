@@ -59,6 +59,7 @@ import com.pokecollector.app.domain.model.CardPrinting
 import com.pokecollector.app.domain.model.CollectionCopy
 import com.pokecollector.app.domain.model.MarketPriceObservation
 import com.pokecollector.app.domain.model.WishlistEntry
+import com.pokecollector.app.domain.model.CatalogCoverageAuditor
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -138,6 +139,9 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     val priceObservations by repository.priceObservations.collectAsState(initial = emptyList())
     val catalogSets by catalogDao.observeCatalogSets().collectAsState(initial = emptyList())
     val catalogCards by catalogCardDao.observeCatalogCards().collectAsState(initial = emptyList())
+    val catalogueCoverage = remember(catalogSets, catalogCards) {
+        CatalogCoverageAuditor.summarize(CatalogCoverageAuditor.audit(catalogSets, catalogCards))
+    }
     val scope = rememberCoroutineScope()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -308,6 +312,16 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     enabled = !catalogSyncing,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (catalogSyncing) "Bezig met synchroniseren…" else "Synchroniseer alle ondersteunde TCGdex-taal- en regiocatalogi") }
+                Column(
+                    modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(14.dp)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("CATALOGUSDEKKING", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("${catalogueCoverage.totalSets} sets • ${catalogueCoverage.syncedSets} met kaartdata • ${catalogueCoverage.completeSets} volledig volgens API-telling", color = CollectorMuted, fontSize = 11.sp)
+                    Text("${catalogueCoverage.incompleteSets} onvolledig • ${catalogueCoverage.unknownCountSets} zonder verwachte telling • ${catalogueCoverage.totalCachedCards}/${catalogueCoverage.totalExpectedCards} kaarten", color = CollectorMuted, fontSize = 11.sp)
+                    Text("Details: ${catalogueCoverage.detailedCards} • variantinformatie: ${catalogueCoverage.cardsWithVariantData}", color = CollectorAccent, fontSize = 11.sp)
+                    Text("Volledig betekent: kaartlijst komt overeen met de TCGdex-telling. Dit bewijst niet dat iedere regionale of speciale drukvariant bestaat.", color = CollectorMuted, fontSize = 10.sp)
+                }
                 var languageMenuExpanded by remember { mutableStateOf(false) }
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { languageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
