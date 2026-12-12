@@ -144,6 +144,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     val priceObservations by repository.priceObservations.collectAsState(initial = emptyList())
     val catalogSets by catalogDao.observeCatalogSets().collectAsState(initial = emptyList())
     val catalogCards by catalogCardDao.observeCatalogCards().collectAsState(initial = emptyList())
+    val printingsById = remember(printings) { printings.associateBy { it.id } }
     val catalogueCoverage = remember(catalogSets, catalogCards) {
         CatalogCoverageAuditor.summarize(CatalogCoverageAuditor.audit(catalogSets, catalogCards))
     }
@@ -165,7 +166,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     var expandedMissingSet by rememberSaveable { mutableStateOf<String?>(null) }
     var scanCaptureMessage by rememberSaveable { mutableStateOf("") }
 
-    val filteredCopies = remember(copies, printings, searchQuery, filterMode, sortMode) {
+    val filteredCopies = remember(copies, printingsById, searchQuery, filterMode, sortMode) {
         // A printing is a duplicate when the total owned quantity exceeds one,
         // including separate collection rows for the same exact printing.
         val duplicatePrintingIds = copies
@@ -174,7 +175,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
             .filterValues { it > 1 }
             .keys
         val matching = copies.filter { copy ->
-            val printing = printings.firstOrNull { it.id == copy.printingId }
+            val printing = printingsById[copy.printingId]
             val query = searchQuery.trim()
             val matchesSearch = query.isBlank() || printing?.let {
                 it.cardName.contains(query, ignoreCase = true) ||
@@ -636,7 +637,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(wishlist, key = { it.printingId }) { entry ->
-                            val printing = printings.firstOrNull { it.id == entry.printingId }
+                            val printing = printingsById[entry.printingId]
                             if (printing != null) {
                                 Column(modifier = Modifier.fillMaxWidth().background(CollectorPanel, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text(printing.cardName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
