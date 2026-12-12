@@ -53,8 +53,8 @@ class ScannerHttpApiTests(unittest.TestCase):
 
     def test_scan_validates_request_then_reports_inference_disabled(self):
         png_header = (
-            b"\\x89PNG\\r\\n\\x1a\\n"
-            + b"\\x00\\x00\\x00\\x0dIHDR"
+            b"\x89PNG\r\n\x1a\n"
+            + b"\x00\x00\x00\x0dIHDR"
             + (640).to_bytes(4, "big")
             + (480).to_bytes(4, "big")
         )
