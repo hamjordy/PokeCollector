@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 
 /**
  * Human review surface for parsed scanner candidates.
@@ -82,7 +81,7 @@ fun CardScanReviewScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
                             Text(
-                                "Visuele overeenkomst: ${"%.0f".format(Locale.ROOT, candidate.similarity * 100)}% (alleen rangschikking)",
+                                "Gerangschikt op visuele overeenkomst; geen kanspercentage.",
                                 color = Color(0xFF9B8CFF),
                                 style = MaterialTheme.typography.labelSmall
                             )
