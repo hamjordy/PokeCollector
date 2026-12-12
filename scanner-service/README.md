@@ -10,7 +10,7 @@ scanner. It now contains a lazy CardCorpus adapter, but recognition remains **di
   and `image_base64`.
 - Only JPEG/PNG signatures are accepted; decoded images are limited to 8 MiB.
 - Uploaded bytes are validated in memory and are not written to disk.
-- A valid scan returns HTTP 503 `inference_not_configured` unless `SCANNER_INFERENCE_ENABLED=true` and `CARD_CORPUS_WEIGHTS_PATH` points to a pre-provisioned local model/index. No request can trigger a model download.
+- A valid scan returns HTTP 503 `inference_not_configured` unless `SCANNER_INFERENCE_ENABLED=true`, `CARD_CORPUS_WEIGHTS_PATH` points to a pre-provisioned local model/index, and `CARD_CORPUS_MANIFEST_PATH` points to a manifest that verifies every listed file. No request can trigger a model download.
 
 ## Run locally
 
