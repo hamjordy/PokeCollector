@@ -3,7 +3,14 @@ $ErrorActionPreference = "Stop"
 # One-command Windows setup for the local-only scanner API smoke test.
 # No model, model download, photo upload, firewall rule, or public listener.
 $serviceRoot = Split-Path -Parent $PSScriptRoot
-Set-Location $serviceRoot
+$testsDir = Join-Path $serviceRoot "tests"
+$testPackageMarker = Join-Path $testsDir "__init__.py"
+Set-Location -LiteralPath $serviceRoot
+
+Write-Host "PokéCollector Windows scanner setup - script revision 3" -ForegroundColor Cyan
+if (-not (Test-Path -LiteralPath $testPackageMarker)) {
+    throw "Deze ZIP is verouderd: scanner-service\tests\__init__.py ontbreekt. Download de nieuwste ZIP via https://github.com/hamjordy/PokeCollector/archive/refs/heads/main.zip en pak die uit in een NIEUWE map."
+}
 
 function Find-Python {
     $candidates = @(
@@ -38,7 +45,7 @@ if (-not (Test-Path $venvPython)) {
 }
 
 Write-Host "Scanner-tests uitvoeren..." -ForegroundColor Cyan
-& $venvPython -m unittest discover -s tests -v
+& $venvPython -m unittest discover -s $testsDir -t $serviceRoot -v
 if ($LASTEXITCODE -ne 0) { throw "De scanner-tests zijn niet geslaagd. De server wordt niet gestart." }
 
 $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 8081)
