@@ -56,7 +56,11 @@ measured on a representative test set.
 The repository includes `windows/run-local.ps1` for a safe first start on a
 Windows 10/11 PC:
 
-1. Install Python 3.10 or newer (Python 3.12 64-bit is recommended).
+1. Install Python 3.12 (64-bit). If Windows Package Manager is available, run
+   `winget install -e --id Python.Python.3.12` in PowerShell; otherwise use
+   the installer from [python.org](https://www.python.org/downloads/windows/)
+   and enable the option to add Python to PATH. Close and reopen PowerShell,
+   then verify with `py -3.12 --version`.
 2. Download the repository ZIP from GitHub and extract it, or clone the repository.
 3. Open PowerShell in the extracted repository folder and run:
 
