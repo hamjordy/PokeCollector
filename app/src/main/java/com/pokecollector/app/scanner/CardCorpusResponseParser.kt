@@ -43,6 +43,9 @@ object CardCorpusResponseParser {
 
         val cards = root["cards"] as? JsonArray
             ?: throw IllegalArgumentException("Scanner response is missing its cards array.")
+        require(cards.size <= 1) {
+            "Scanner response contains multiple cards; scan one card at a time."
+        }
         val candidates = cards.flatMap { cardElement ->
             val card = cardElement as? JsonObject
                 ?: throw IllegalArgumentException("Scanner response contains an invalid card record.")
@@ -51,7 +54,10 @@ object CardCorpusResponseParser {
             }
             val entries = card["candidates"] as? JsonArray
                 ?: throw IllegalArgumentException("Scanner card is missing its candidates array.")
-            entries.take(MAX_CANDIDATES).map { entry ->
+            require(entries.size <= MAX_CANDIDATES) {
+                "Scanner response contains more than $MAX_CANDIDATES candidates."
+            }
+            entries.map { entry ->
                 val candidate = entry as? JsonObject
                     ?: throw IllegalArgumentException("Scanner response contains an invalid candidate.")
                 val printingId = candidate.requiredString("printing_id").trim()
