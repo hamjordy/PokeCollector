@@ -1,6 +1,7 @@
 import os
 import sys
 import types
+import tempfile
 import unittest
 from unittest.mock import patch
 from unittest.mock import Mock
@@ -73,11 +74,12 @@ class CardCorpusAdapterTests(unittest.TestCase):
         upstream.Scanner = Mock()
         torch = types.ModuleType("torch")
         torch.cuda = types.SimpleNamespace(is_available=lambda: True)
-        adapter = CardCorpusAdapter("/unused-in-test")
-        with patch.dict(sys.modules, {"cardcorpus_scanner": upstream, "torch": torch}):
-            with patch.dict(os.environ, {"CARD_CORPUS_MANIFEST_PATH": ""}):
-                with self.assertRaisesRegex(RuntimeError, "MANIFEST_PATH is required"):
-                    adapter._load_upstream()
+        with tempfile.TemporaryDirectory() as weights_dir:
+            adapter = CardCorpusAdapter(weights_dir)
+            with patch.dict(sys.modules, {"cardcorpus_scanner": upstream, "torch": torch}):
+                with patch.dict(os.environ, {"CARD_CORPUS_MANIFEST_PATH": ""}):
+                    with self.assertRaisesRegex(RuntimeError, "CARD_CORPUS_MANIFEST_PATH is required"):
+                        adapter._load_upstream()
         upstream.Scanner.load.assert_not_called()
 
     def test_rejects_empty_weights_path(self):
