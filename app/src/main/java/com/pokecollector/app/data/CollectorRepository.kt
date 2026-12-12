@@ -30,8 +30,8 @@ class CollectorRepository(private val dao: CollectorDao) {
     suspend fun removeFromWishlist(printingId: String) = dao.removeFromWishlist(printingId)
     suspend fun addPriceObservation(value: MarketPriceObservation) = dao.insertPriceObservation(value.toEntity())
 
-    private fun CardPrintingEntity.toDomain() = CardPrinting(id, cardName, setId, setName, collectorNumber, language, rarity, finish, edition, sourceIds)
-    private fun CardPrinting.toEntity() = CardPrintingEntity(id, cardName, setId, setName, collectorNumber, language, rarity, finish, edition, sourceIds)
+    private fun CardPrintingEntity.toDomain() = CardPrinting(id, cardName, setId, setName, collectorNumber, language, rarity, finish, edition, sourceIds, printingVariant)
+    private fun CardPrinting.toEntity() = CardPrintingEntity(id, cardName, setId, setName, collectorNumber, language, rarity, finish, edition, sourceIds, printingVariant)
     private fun CollectionCopyEntity.toDomain() = CollectionCopy(copyId, printingId, condition, quantity, isFavorite, notes)
     private fun CollectionCopy.toEntity() = CollectionCopyEntity(copyId, printingId, condition, quantity, isFavorite, notes)
     private fun WishlistEntryEntity.toDomain() = WishlistEntry(printingId, runCatching { WishlistPriority.valueOf(priority) }.getOrDefault(WishlistPriority.NORMAL), targetQuantity, notes)
