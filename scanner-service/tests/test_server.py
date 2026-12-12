@@ -1,7 +1,7 @@
 import base64
 import unittest
 
-from src.server import MAX_IMAGE_BYTES, RATE_LIMIT_REQUESTS, allow_request, image_dimensions, validate_image
+from src.server import MAX_IMAGE_BYTES, RATE_LIMIT_REQUESTS, _rate_events, allow_request, image_dimensions, validate_image
 
 
 class ImageValidationTests(unittest.TestCase):
@@ -11,6 +11,13 @@ class ImageValidationTests(unittest.TestCase):
             self.assertTrue(allow_request(client, now=100.0 + index * 0.01))
         self.assertFalse(allow_request(client, now=101.0))
         self.assertTrue(allow_request(client, now=161.0))
+
+    def test_rate_limit_discards_inactive_client_buckets(self):
+        stale_client = "unit-test-stale-client"
+        active_client = "unit-test-active-client"
+        self.assertTrue(allow_request(stale_client, now=1000.0))
+        self.assertTrue(allow_request(active_client, now=1061.0))
+        self.assertNotIn(stale_client, _rate_events)
 
     def test_reads_png_dimensions(self):
         png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\x0dIHDR" + (640).to_bytes(4, "big") + (480).to_bytes(4, "big")
