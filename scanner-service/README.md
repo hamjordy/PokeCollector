@@ -24,6 +24,23 @@ python -m src.server
 The service must remain private and use HTTPS behind a trusted reverse proxy
 before any Android client is allowed to send photographs.
 
+## Upstream CardCorpus interface (reviewed 12 December 2026)
+
+The upstream GitHub project currently declares package version `1.2.1` and Python `>=3.10`. Its public API is:
+
+```python
+from cardcorpus_scanner import Scanner
+
+scanner = Scanner.load()
+result = scanner.scan(image)  # path or PIL image
+```
+
+The result contains `cards[]`, each with `box`, `conf`, `candidates[]`, `number_read`, `quality`, `language_check`, and related evidence. Each candidate includes a CardCorpus print address, name, set, number, language, variant and raw similarity. Similarity is not a calibrated probability. The integration must preserve upstream quality flags and candidate ordering rather than inventing confidence values.
+
+The upstream dependency stack is substantial: PyTorch, torchvision, timm (pinned upstream to 1.0.30), OpenCV, ONNX Runtime, safetensors, Pillow, NumPy and Hugging Face Hub. The first model/index download is reported differently across upstream pages (about 335 MB in the repository README; larger figures have appeared in model documentation), so deployment sizing must be measured from a clean install rather than hard-coded.
+
+See [CARD_CORPUS_INTEGRATION.md](CARD_CORPUS_INTEGRATION.md) for the adapter contract, version pinning, response mapping and release gates.
+
 ## Before enabling inference
 
 Pin and review the upstream CardCorpus code, model weights, index and dataset
