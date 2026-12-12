@@ -32,26 +32,29 @@ fun MarketValueScreen(
 ) {
     val scope = rememberCoroutineScope()
     var showDialog by rememberSaveable { mutableStateOf(false) }
-    val latest = observations.filter { it.currencyCode == "EUR" && it.basis == "ASKING" }
-        .groupBy { it.printingId }.mapValues { (_, rows) -> rows.maxByOrNull { it.observedAtEpochMillis }!! }
-    val total = copies.sumOf { copy -> (latest[copy.printingId]?.amount ?: 0.0) * copy.quantity }
+    val latest = MarketValueCalculator.latestExactPrices(copies, observations)
+    val total = MarketValueCalculator.estimatedTotal(copies, latest)
+    val unvaluedQuantity = MarketValueCalculator.unvaluedQuantity(copies, latest)
+    val displayPrices = latest.entries.sortedByDescending { it.value.observedAtEpochMillis }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.fillMaxWidth().background(MarketPanel, RoundedCornerShape(18.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("GESCHATTE COLLECTIEWAARDE", color = Color(0xFFB9ADFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text("€" + String.format(Locale.GERMANY, "%.2f", total), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
             Text("Op basis van de laatst opgeslagen EUR-vraagprijzen. Geen gegarandeerde verkoopopbrengst.", color = MarketMuted, fontSize = 11.sp)
             Text("Prijzen zijn handmatig ingevoerd; er is nog geen live prijsfeed gekoppeld.", color = Color(0xFFFFD27A), fontSize = 10.sp)
+            Text("${unvaluedQuantity} kaarten zonder exacte prijs voor hun conditie zijn niet meegerekend.", color = MarketMuted, fontSize = 10.sp)
         }
         Button(onClick = { showDialog = true }, enabled = printings.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("＋ Prijswaarneming toevoegen") }
-        if (latest.isEmpty()) Text("Nog geen prijzen opgeslagen. Voeg een prijs toe om de waardeberekening te starten.", color = MarketMuted, fontSize = 12.sp)
+        if (displayPrices.isEmpty()) Text("Nog geen exacte prijswaarnemingen voor de conditie van je kaarten. Voeg een prijs toe om de waardeberekening te starten.", color = MarketMuted, fontSize = 12.sp)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(latest.values.sortedByDescending { it.observedAtEpochMillis }, key = { it.printingId }) { price ->
+            items(displayPrices, key = { it.key.printingId + ":" + (it.key.condition?.name ?: "UNKNOWN") }) { entry ->
+                val price = entry.value
                 val card = printings.firstOrNull { it.id == price.printingId }
                 Column(Modifier.fillMaxWidth().background(MarketPanel, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(card?.cardName ?: "Onbekende kaart", color = Color.White, fontWeight = FontWeight.SemiBold)
                     Text("€" + String.format(Locale.GERMANY, "%.2f", price.amount) + " • " + price.source, color = Color(0xFF55D6A5), fontSize = 14.sp)
                     Text((card?.setName ?: "Set onbekend") + " • " + (card?.collectorNumber ?: "—") + " • " + (card?.language?.name ?: "Taal onbekend"), color = MarketMuted, fontSize = 10.sp)
-                    Text("Vraagprijs • " + (price.condition?.name ?: "Conditie onbekend") + " • " + SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(Date(price.observedAtEpochMillis)), color = MarketMuted, fontSize = 10.sp)
+                    Text("Vraagprijs • " + (entry.key.condition?.name ?: "Conditie onbekend") + " • " + SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(Date(price.observedAtEpochMillis)), color = MarketMuted, fontSize = 10.sp)
                 }
             }
         }
