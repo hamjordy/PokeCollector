@@ -651,7 +651,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                     }
                                     TextButton(onClick = { if (copy.quantity > 1) scope.launch { repository.saveCopy(copy.copy(quantity = copy.quantity - 1)) } }) { Text("−") }
                                     TextButton(onClick = { copyToDelete = copy }) { Text("Verwijder exemplaar") }
-                                    TextButton(onClick = { copyForNotes = copy; notesDraft = copy.notes }) { Text(if (copy.notes.isBlank()) "＋ Notitie" else "Notitie bewerken") }
+                                    TextButton(onClick = { copyForNotes = copy; notesDraft = copy.notes.orEmpty() }) { Text(if (copy.notes.isNullOrBlank()) "＋ Notitie" else "Notitie bewerken") }
                                     TextButton(onClick = { scope.launch { repository.saveCopy(copy.copy(quantity = copy.quantity + 1)) } }) { Text("+") }
                                     TextButton(onClick = {
                                         scope.launch {
