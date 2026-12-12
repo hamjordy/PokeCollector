@@ -1,6 +1,7 @@
 import base64
 import unittest
 
+import src.server as scanner_server
 from src.server import MAX_IMAGE_BYTES, RATE_LIMIT_REQUESTS, _rate_events, allow_request, image_dimensions, validate_image
 
 
@@ -15,6 +16,11 @@ class ImageValidationTests(unittest.TestCase):
     def test_rate_limit_discards_inactive_client_buckets(self):
         stale_client = "unit-test-stale-client"
         active_client = "unit-test-active-client"
+        # HTTP tests may have populated the limiter using the real monotonic
+        # clock. Reset shared state so injected timestamps use one test clock.
+        with scanner_server._rate_lock:
+            scanner_server._rate_events.clear()
+            scanner_server._last_rate_cleanup = 0.0
         self.assertTrue(allow_request(stale_client, now=1000.0))
         self.assertTrue(allow_request(active_client, now=1061.0))
         self.assertNotIn(stale_client, _rate_events)
