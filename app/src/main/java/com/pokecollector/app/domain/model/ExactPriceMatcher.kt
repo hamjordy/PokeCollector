@@ -55,6 +55,7 @@ object ExactPriceMatcher {
             .filter { it.language == printing.language }
             .filter { it.finish == printing.finish }
             .filter { it.edition == printing.edition }
+            .filter { it.printingVariant == printing.printingVariant }
             .maxByOrNull { it.observedAtEpochMillis }
     }
 }
