@@ -11,6 +11,8 @@ import threading
 import time
 from typing import Any, Callable
 
+from src.model_manifest import verify_model_manifest
+
 CARD_CORPUS_VERSION = "1.2.1"
 RESPONSE_SCHEMA_VERSION = "1.0"
 CARD_CORPUS_COMMIT = "f5363cb51363078b3e58a568ddededacec24a820"
@@ -25,6 +27,7 @@ class CardCorpusAdapter:
         if not weights_path:
             raise ValueError("A local CardCorpus weights path is required.")
         self.weights_path = weights_path
+        self._manifest_info: dict[str, Any] | None = None
         self.scanner_factory = scanner_factory or self._load_upstream
         self._scanner: Any | None = None
         self._load_lock = threading.Lock()
@@ -56,6 +59,10 @@ class CardCorpusAdapter:
             )
         if not os.path.isdir(self.weights_path):
             raise RuntimeError("Configured CardCorpus weights directory does not exist.")
+        manifest_path = os.environ.get("CARD_CORPUS_MANIFEST_PATH", "")
+        if not manifest_path:
+            raise RuntimeError("CARD_CORPUS_MANIFEST_PATH is required before model loading.")
+        self._manifest_info = verify_model_manifest(manifest_path, self.weights_path)
         requested_device = os.environ.get("CARD_CORPUS_DEVICE", "auto")
         device = self._select_device(requested_device, torch.cuda.is_available())
         return Scanner.load(self.weights_path, device=device)
@@ -138,7 +145,7 @@ class CardCorpusAdapter:
             "engine": "cardcorpus",
             "engine_version": CARD_CORPUS_VERSION,
             "engine_commit": CARD_CORPUS_COMMIT,
-            "index_version": os.environ.get("CARD_CORPUS_INDEX_VERSION"),
+            "index_version": (self._manifest_info or {}).get("index_version"),
             "processing_ms": round((time.monotonic() - started) * 1000),
             "cards": [
                 self._card(card, index)
