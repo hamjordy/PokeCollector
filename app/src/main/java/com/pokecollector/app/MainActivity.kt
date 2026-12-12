@@ -650,6 +650,9 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                     InfoChip(copy.condition.name.lowercase().replace('_', ' '))
                                 }
                                 Text("Editie: ${printing.edition.name.lowercase().replace('_', ' ')}", color = CollectorMuted, fontSize = 11.sp)
+                                if (!copy.notes.isNullOrBlank()) {
+                                    Text("Notitie: ${copy.notes}", color = Color(0xFFC5B8F4), fontSize = 11.sp)
+                                }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(onClick = { scope.launch { repository.saveCopy(copy.copy(isFavorite = !copy.isFavorite)) } }) {
                                         Text(if (copy.isFavorite) "★ Favoriet" else "☆ Favoriet")
