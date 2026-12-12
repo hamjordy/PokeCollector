@@ -29,7 +29,7 @@ The HTTP handler must not import or load the model at module import time. A futu
 
 ## Versioned HTTP response contract
 
-The adapter emits `response_schema_version: "1.0"`. It validates upstream detector confidence and candidate similarity as finite numeric values in the 0..1 range, rejects malformed candidate records, and limits the public candidate list to five entries. Similarity remains a ranking signal, never a calibrated probability. Android must reject unsupported schema versions and unknown/missing required candidate identifiers rather than silently adding a card.
+The adapter emits `response_schema_version: "1.0"`. It validates upstream detector confidence and candidate similarity as finite numeric values in the 0..1 range, rejects malformed candidate records, and limits the public candidate list to five entries. Similarity remains a ranking signal, never a calibrated probability. Android must reject unsupported schema versions and unknown/missing required candidate identifiers. Android treats `similarity` only as a ranking signal and requires explicit user confirmation for every candidate; no score may trigger an automatic collection write.
 
 ## Proposed HTTP response shape
 
