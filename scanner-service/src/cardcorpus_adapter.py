@@ -30,8 +30,25 @@ class CardCorpusAdapter:
         self._load_lock = threading.Lock()
         self._inference_lock = threading.Lock()
 
+    @staticmethod
+    def _select_device(requested: str, cuda_available: bool) -> str:
+        """Resolve the inference device without silently ignoring an explicit CUDA request."""
+        device = requested.strip().lower()
+        if device == "auto":
+            return "cuda" if cuda_available else "cpu"
+        if device == "cuda":
+            if not cuda_available:
+                raise RuntimeError(
+                    "CUDA was requested but PyTorch cannot access a CUDA device."
+                )
+            return "cuda"
+        if device == "cpu":
+            return "cpu"
+        raise RuntimeError("CARD_CORPUS_DEVICE must be auto, cuda, or cpu.")
+
     def _load_upstream(self) -> Any:
         from cardcorpus_scanner import Scanner, __version__
+        import torch
 
         if __version__ != CARD_CORPUS_VERSION:
             raise RuntimeError(
@@ -39,7 +56,9 @@ class CardCorpusAdapter:
             )
         if not os.path.isdir(self.weights_path):
             raise RuntimeError("Configured CardCorpus weights directory does not exist.")
-        return Scanner.load(self.weights_path, device="cpu")
+        requested_device = os.environ.get("CARD_CORPUS_DEVICE", "auto")
+        device = self._select_device(requested_device, torch.cuda.is_available())
+        return Scanner.load(self.weights_path, device=device)
 
     def _get_scanner(self) -> Any:
         if self._scanner is None:
