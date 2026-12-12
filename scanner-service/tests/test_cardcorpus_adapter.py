@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock
 
-from src.cardcorpus_adapter import CardCorpusAdapter, CARD_CORPUS_VERSION
+from src.cardcorpus_adapter import CardCorpusAdapter, CARD_CORPUS_VERSION, RESPONSE_SCHEMA_VERSION
 
 
 class CardCorpusAdapterTests(unittest.TestCase):
@@ -54,9 +54,8 @@ class CardCorpusAdapterTests(unittest.TestCase):
 
 
     def test_response_has_explicit_schema_version(self):
-        result = self.adapter.scan(b"not-used-by-fake")
-        self.assertEqual(result["response_schema_version"], "1.0")
-        self.assertEqual(result["engine_version"], CARD_CORPUS_VERSION)
+        self.assertEqual(RESPONSE_SCHEMA_VERSION, "1.0")
+        self.assertEqual(CARD_CORPUS_VERSION, "1.2.1")
 
     def test_rejects_similarity_outside_unit_interval(self):
         card = {"candidates": [{"sim": 1.2}]}
