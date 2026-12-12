@@ -210,14 +210,14 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
             matchesSearch && matchesFilter
         }
         when (sortMode) {
-            "Set" -> matching.sortedBy { copy -> printings.firstOrNull { it.id == copy.printingId }?.setName?.lowercase().orEmpty() }
+            "Set" -> matching.sortedWith(compareBy<CollectionCopy> { copy -> printingsById[copy.printingId]?.setName?.lowercase().orEmpty() }.thenBy { copy -> printingsById[copy.printingId]?.cardName?.lowercase().orEmpty() })
             "Kaartnummer" -> matching.sortedWith(
-                compareBy<CollectionCopy> { copy -> printings.firstOrNull { it.id == copy.printingId }?.collectorNumber.orEmpty() }
-                    .thenBy { copy -> printings.firstOrNull { it.id == copy.printingId }?.cardName?.lowercase().orEmpty() }
+                compareBy<CollectionCopy> { copy -> printingsById[copy.printingId]?.collectorNumber.orEmpty() }
+                    .thenBy { copy -> printingsById[copy.printingId]?.cardName?.lowercase().orEmpty() }
             )
             "Aantal (laag-hoog)" -> matching.sortedBy { it.quantity }
             "Aantal (hoog-laag)" -> matching.sortedByDescending { it.quantity }
-            else -> matching.sortedBy { copy -> printings.firstOrNull { it.id == copy.printingId }?.cardName?.lowercase().orEmpty() }
+            else -> matching.sortedBy { copy -> printingsById[copy.printingId]?.cardName?.lowercase().orEmpty() }
         }
     }
 
