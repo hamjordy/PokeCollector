@@ -39,7 +39,7 @@ The result contains `cards[]`, each with `box`, `conf`, `candidates[]`, `number_
 
 The upstream dependency stack is substantial: PyTorch, torchvision, timm (pinned upstream to 1.0.30), OpenCV, ONNX Runtime, safetensors, Pillow, NumPy and Hugging Face Hub. The first model/index download is reported differently across upstream pages (about 335 MB in the repository README; larger figures have appeared in model documentation), so deployment sizing must be measured from a clean install rather than hard-coded.
 
-See [CARD_CORPUS_INTEGRATION.md](CARD_CORPUS_INTEGRATION.md) for the adapter contract, version pinning, response mapping and release gates.
+See [CARD_CORPUS_INTEGRATION.md](CARD_CORPUS_INTEGRATION.md) for the adapter contract and [CARD_CORPUS_LICENSE_REVIEW.md](CARD_CORPUS_LICENSE_REVIEW.md) for the model, dataset and dependency licence gates.
 
 ## Before enabling inference
 
