@@ -49,3 +49,28 @@ metadata, implement bounded inference timeouts and rate limits, and test memory,
 CPU fallback and concurrent requests. Do not map raw similarity to a calibrated
 probability. Keep client confirmation mandatory until exact-print accuracy is
 measured on a representative test set.
+
+
+## Windows PC: first local smoke test
+
+The repository includes `windows/run-local.ps1` for a safe first start on a
+Windows 10/11 PC:
+
+1. Install Python 3.10 or newer and ensure `python` is available in PowerShell.
+2. Open PowerShell in the repository and run:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope Process Bypass
+   .\\scanner-service\\windows\\run-local.ps1
+   ```
+
+3. Open `http://127.0.0.1:8081/health` on that same PC. The response should
+   report `status: ok` and `inference_ready: false`.
+4. Stop the service with Ctrl+C.
+
+This is only a local health check: the script binds to loopback, creates a
+temporary in-memory API token, and explicitly keeps inference disabled. It
+does not install model weights, upload photos, expose a LAN/public port, or
+connect the Android app. Do not change the host to `0.0.0.0` or forward router
+ports. A later step must set up authenticated HTTPS access (for example through
+a private network tunnel) before Android can connect safely.
