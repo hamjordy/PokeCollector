@@ -192,6 +192,18 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                 "Met notitie" -> !copy.notes.isNullOrBlank()
                 "Zonder notitie" -> copy.notes.isNullOrBlank()
                 "Dubbele exemplaren" -> copy.printingId in duplicatePrintingIds
+                "Ontbrekende gegevens" -> printing == null ||
+                    copy.condition == CardCondition.UNKNOWN ||
+                    printing.language == CardLanguage.UNKNOWN ||
+                    printing.finish == CardFinish.UNKNOWN ||
+                    printing.edition == CardEdition.UNKNOWN ||
+                    printing.collectorNumber.isBlank()
+                "Volledige kaartgegevens" -> printing != null &&
+                    copy.condition != CardCondition.UNKNOWN &&
+                    printing.language != CardLanguage.UNKNOWN &&
+                    printing.finish != CardFinish.UNKNOWN &&
+                    printing.edition != CardEdition.UNKNOWN &&
+                    printing.collectorNumber.isNotBlank()
                 else -> true
             }
             matchesSearch && matchesFilter
@@ -318,7 +330,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                 Box(modifier = Modifier.weight(1f)) {
                     OutlinedButton(onClick = { filterMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Filter: $filterMode") }
                     DropdownMenu(expanded = filterMenuExpanded, onDismissRequest = { filterMenuExpanded = false }) {
-                        listOf("Alles", "Favorieten", "Met notitie", "Zonder notitie", "Dubbele exemplaren").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { filterMode = option; filterMenuExpanded = false }) }
+                        listOf("Alles", "Favorieten", "Met notitie", "Zonder notitie", "Dubbele exemplaren", "Ontbrekende gegevens", "Volledige kaartgegevens").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { filterMode = option; filterMenuExpanded = false }) }
                     }
                 }
                 Box(modifier = Modifier.weight(1f)) {
