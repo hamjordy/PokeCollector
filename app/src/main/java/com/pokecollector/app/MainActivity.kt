@@ -776,7 +776,7 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
     if (showAddDialog) {
         AddCardDialog(
             onDismiss = { showAddDialog = false },
-            onSave = { cardName, setName, collectorNumber, language, finish, edition, condition, quantity ->
+            onSave = { cardName, setName, collectorNumber, variant, language, finish, edition, condition, quantity ->
                 val setId = setName.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
                 // Reuse an existing exact printing so adding another copy does not
                 // create a duplicate catalogue identity.
@@ -786,7 +786,8 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                         existing.collectorNumber.trim().equals(collectorNumber.trim(), ignoreCase = true) &&
                         existing.language == language &&
                         existing.finish == finish &&
-                        existing.edition == edition
+                        existing.edition == edition &&
+                        existing.printingVariant.orEmpty().trim().equals(variant.trim(), ignoreCase = true)
                 }
                 val printingId = existingPrinting?.id ?: UUID.randomUUID().toString()
                 val printing = existingPrinting ?: CardPrinting(
@@ -797,7 +798,8 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                     collectorNumber = collectorNumber.trim(),
                     language = language,
                     finish = finish,
-                    edition = edition
+                    edition = edition,
+                    printingVariant = variant.trim().ifBlank { null }
                 )
                 val copy = CollectionCopy(
                     copyId = UUID.randomUUID().toString(),
@@ -817,11 +819,12 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
 @Composable
 private fun AddCardDialog(
     onDismiss: () -> Unit,
-    onSave: (String, String, String, CardLanguage, CardFinish, CardEdition, CardCondition, Int) -> Unit
+    onSave: (String, String, String, String, CardLanguage, CardFinish, CardEdition, CardCondition, Int) -> Unit
 ) {
     var cardName by rememberSaveable { mutableStateOf("") }
     var setName by rememberSaveable { mutableStateOf("") }
     var collectorNumber by rememberSaveable { mutableStateOf("") }
+    var printingVariant by rememberSaveable { mutableStateOf("") }
     var quantityText by rememberSaveable { mutableStateOf("1") }
     var languageName by rememberSaveable { mutableStateOf(CardLanguage.ENGLISH.name) }
     var languageMenuExpanded by remember { mutableStateOf(false) }
@@ -848,6 +851,7 @@ private fun AddCardDialog(
                 OutlinedTextField(value = cardName, onValueChange = { cardName = it }, label = { Text("Kaartnaam") }, singleLine = true)
                 OutlinedTextField(value = setName, onValueChange = { setName = it }, label = { Text("Setnaam") }, singleLine = true)
                 OutlinedTextField(value = collectorNumber, onValueChange = { collectorNumber = it }, label = { Text("Kaartnummer") }, singleLine = true)
+                OutlinedTextField(value = printingVariant, onValueChange = { printingVariant = it }, label = { Text("Variant (optioneel, bijv. promo of stamped)") }, singleLine = true)
                 Box {
                     OutlinedButton(onClick = { languageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Taal: ${selectedLanguage.name.lowercase().replace('_', ' ')}")
@@ -898,7 +902,7 @@ private fun AddCardDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(cardName, setName, collectorNumber, selectedLanguage, selectedFinish, selectedEdition, selectedCondition, quantity ?: 1) }, enabled = canSave) {
+            Button(onClick = { onSave(cardName, setName, collectorNumber, printingVariant, selectedLanguage, selectedFinish, selectedEdition, selectedCondition, quantity ?: 1) }, enabled = canSave) {
                 Text("Opslaan")
             }
         },
