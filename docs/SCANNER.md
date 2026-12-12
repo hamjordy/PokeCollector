@@ -83,3 +83,8 @@ This is an integration decision, not a claim that a service has been deployed. N
 - CardCorpus Python runtime in an Android app: rejected as the initial approach due to its heavyweight Python/native dependency stack.
 - Private inference service, authenticated transport, response mapping and result-confirmation UI: not implemented yet.
 - Card recognition in the app: not available yet.
+
+
+## Candidate safety contract
+
+Android represents CardCorpus candidate scores as raw `similarity`, not `confidence` or probability. Similarity is used only to order and filter the visible shortlist. Every candidate requires an explicit user confirmation; there is no automatic add/auto-confirm path. If no candidate meets the display floor, the user returns to manual catalogue search.
