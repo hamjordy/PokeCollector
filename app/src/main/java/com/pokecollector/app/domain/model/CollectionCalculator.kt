@@ -19,7 +19,7 @@ data class MarketPriceObservation(
 ) {
     init {
         require(printingId.isNotBlank())
-        require(amount >= 0.0)
+        require(amount.isFinite() && amount >= 0.0)
         require(currencyCode.matches(Regex("[A-Z]{3}")))
         require(source.isNotBlank())
         require(observedAtEpochMillis >= 0L)
