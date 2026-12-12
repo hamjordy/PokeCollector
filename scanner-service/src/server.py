@@ -9,9 +9,32 @@ import base64
 import binascii
 import json
 import os
+import hmac
+import threading
+import time
+from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_REQUEST_BYTES = ((MAX_IMAGE_BYTES + 2) // 3) * 4 + 64 * 1024
+RATE_LIMIT_REQUESTS = 20
+RATE_LIMIT_WINDOW_SECONDS = 60
+_rate_lock = threading.Lock()
+_rate_events: dict[str, deque[float]] = defaultdict(deque)
+
+
+def allow_request(client: str, now: float | None = None) -> bool:
+    """Small per-process rate limit; production should also limit at the proxy."""
+    current = time.monotonic() if now is None else now
+    with _rate_lock:
+        events = _rate_events[client]
+        while events and current - events[0] >= RATE_LIMIT_WINDOW_SECONDS:
+            events.popleft()
+        if len(events) >= RATE_LIMIT_REQUESTS:
+            return False
+        events.append(current)
+        return True
+
 ALLOWED_MIME = {"image/jpeg": (b"\xff\xd8\xff",), "image/png": (b"\x89PNG\r\n\x1a\n",)}
 
 
@@ -55,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         expected = os.environ.get("SCANNER_API_TOKEN", "")
         supplied = self.headers.get("Authorization", "")
-        if not expected or supplied != f"Bearer {expected}":
+        if not expected or not hmac.compare_digest(supplied, f"Bearer {expected}"):
             self._send(401, {"error": "unauthorized"})
             return
         raw_length = self.headers.get("Content-Length", "")
@@ -64,14 +87,18 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self._send(411, {"error": "content_length_required"})
             return
-        if length <= 0 or length > MAX_IMAGE_BYTES * 2:
+        if length <= 0 or length > MAX_REQUEST_BYTES:
             self._send(413, {"error": "request_too_large"})
             return
         if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
             self._send(415, {"error": "application_json_required"})
             return
         try:
-            payload = json.loads(self.rfile.read(length))
+            body = self.rfile.read(length)
+            if len(body) != length:
+                self._send(400, {"error": "incomplete_request"})
+                return
+            payload = json.loads(body)
             validate_image(payload.get("mime_type", ""), payload.get("image_base64", ""))
         except (json.JSONDecodeError, AttributeError, TypeError, ValueError) as exc:
             self._send(400, {"error": "invalid_image", "message": str(exc)})
