@@ -40,6 +40,19 @@ class CollectionCalculatorTest {
     }
 
     @Test
+    fun realizedSalesDoNotReplaceAskingPricesInCollectionValue() {
+        val copies = listOf(CollectionCopy("copy-1", "printing-a", quantity = 2))
+        val prices = listOf(
+            MarketPriceObservation("printing-a", 8.0, "EUR", "market", 100, basis = "ASKING"),
+            MarketPriceObservation("printing-a", 25.0, "EUR", "sold-listing", 200, basis = "SOLD")
+        )
+
+        val result = CollectionCalculator.overview(copies, emptyList(), prices)
+
+        assertEquals(16.0, result.estimatedMarketValue!!, 0.001)
+    }
+
+    @Test
     fun includesWishlistCount() {
         val wishlist = listOf(WishlistEntry("printing-a"), WishlistEntry("printing-b", WishlistPriority.HIGH))
         val result = CollectionCalculator.overview(emptyList(), wishlist, emptyList())
