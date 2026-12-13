@@ -71,4 +71,10 @@ interface CollectorDao {
         upsertPrinting(printing)
         upsertCollectionCopy(copy)
     }
+
+    /** Persist all known finishes for a card atomically. */
+    @Transaction
+    suspend fun upsertPrintings(printings: List<CardPrintingEntity>) {
+        printings.forEach { upsertPrinting(it) }
+    }
 }

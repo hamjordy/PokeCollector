@@ -521,46 +521,33 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                                         CatalogPrintingVariants.parse(card.variantsJson).forEach { catalogVariant ->
                                             TextButton(onClick = {
                                                 scope.launch {
-                                                    val language = when (card.languageCode.lowercase()) {
-                                                        "ja" -> CardLanguage.JAPANESE
-                                                        "zh-cn" -> CardLanguage.SIMPLIFIED_CHINESE
-                                                        "zh-tw" -> CardLanguage.TRADITIONAL_CHINESE
-                                                        "ko" -> CardLanguage.KOREAN
-                                                        "th" -> CardLanguage.THAI
-                                                        "id" -> CardLanguage.INDONESIAN
-                                                        "fr" -> CardLanguage.FRENCH
-                                                        "de" -> CardLanguage.GERMAN
-                                                        "it" -> CardLanguage.ITALIAN
-                                                        "es" -> CardLanguage.SPANISH
-                                                        "es-mx" -> CardLanguage.LATIN_AMERICAN_SPANISH
-                                                        "pt", "pt-br", "pt-pt" -> CardLanguage.PORTUGUESE
-                                                        "nl" -> CardLanguage.DUTCH
-                                                        "ru" -> CardLanguage.RUSSIAN
-                                                        "pl" -> CardLanguage.POLISH
-                                                        else -> CardLanguage.ENGLISH
+                                                    val set = catalogSetsByKey[card.languageCode + "-" + card.setId]
+                                                    if (set == null) {
+                                                        catalogMessage = "Setgegevens ontbreken voor ${card.name}. Synchroniseer eerst de setcatalogus."
+                                                    } else {
+                                                        try {
+                                                            val imported = repository.importCatalogCard(card, set)
+                                                            val printing = imported.firstOrNull { candidate ->
+                                                                candidate.printingVariant == catalogVariant.label &&
+                                                                    candidate.finish == catalogVariant.finish &&
+                                                                    candidate.edition == catalogVariant.edition
+                                                            }
+                                                            if (printing == null) {
+                                                                catalogMessage = "Variant ${catalogVariant.label} kon niet als afzonderlijke print worden geïmporteerd."
+                                                            } else {
+                                                                repository.addToCollection(
+                                                                    printing,
+                                                                    CollectionCopy(
+                                                                        copyId = UUID.randomUUID().toString(),
+                                                                        printingId = printing.id
+                                                                    )
+                                                                )
+                                                                catalogMessage = "${card.name} (${catalogVariant.label}) toegevoegd aan je collectie."
+                                                            }
+                                                        } catch (error: Exception) {
+                                                            catalogMessage = "Importeren mislukt: " + (error.message ?: "onbekende fout")
+                                                        }
                                                     }
-                                                    val variantId = catalogVariant.identity.lowercase()
-                                                        .replace(Regex("[^a-z0-9]+"), "-").trim('-')
-                                                    val printingId = "tcgdex:${card.languageCode}:${card.cardId}:$variantId"
-                                                    val setName = catalogSetsByKey[card.languageCode + "-" + card.setId]?.name ?: card.setId
-                                                    val printing = CardPrinting(
-                                                        id = printingId,
-                                                        cardName = card.name,
-                                                        setId = "${card.languageCode}:${card.setId}",
-                                                        setName = setName,
-                                                        collectorNumber = card.localId,
-                                                        language = language,
-                                                        rarity = card.rarity,
-                                                        finish = catalogVariant.finish,
-                                                        edition = catalogVariant.edition,
-                                                        sourceIds = mapOf("tcgdex" to card.cardId),
-                                                        printingVariant = catalogVariant.label
-                                                    )
-                                                    repository.addToCollection(
-                                                        printing,
-                                                        CollectionCopy(copyId = UUID.randomUUID().toString(), printingId = printingId)
-                                                    )
-                                                    catalogMessage = "${card.name} (${catalogVariant.label}) toegevoegd aan je collectie."
                                                 }
                                             }) { Text("＋ ${catalogVariant.label}") }
                                         }
