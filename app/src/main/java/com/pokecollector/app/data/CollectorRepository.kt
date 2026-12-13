@@ -1,6 +1,8 @@
 package com.pokecollector.app.data
 
 import com.pokecollector.app.data.local.CardPrintingEntity
+import com.pokecollector.app.data.local.CatalogCardEntity
+import com.pokecollector.app.data.local.CatalogSetEntity
 import com.pokecollector.app.data.local.CollectorDao
 import com.pokecollector.app.data.local.CollectionCopyEntity
 import com.pokecollector.app.data.local.MarketPriceEntity
@@ -25,6 +27,17 @@ class CollectorRepository(private val dao: CollectorDao) {
     suspend fun addToCollection(printing: CardPrinting, copy: CollectionCopy) {
         require(printing.id == copy.printingId) { "Copy must reference the saved printing." }
         dao.savePrintingAndCopy(printing.toEntity(), copy.toEntity())
+    }
+
+    /**
+     * Imports one localized catalog card and all finish/edition variants reported
+     * by TCGdex into the searchable printing catalog. It does not add a copy
+     * to the user's collection.
+     */
+    suspend fun importCatalogCard(card: CatalogCardEntity, set: CatalogSetEntity): List<CardPrinting> {
+        val printings = CatalogPrintingMapper.toPrintings(card, set)
+        dao.upsertPrintings(printings.map { it.toEntity() })
+        return printings
     }
 
     suspend fun savePrinting(printing: CardPrinting) = dao.upsertPrinting(printing.toEntity())
