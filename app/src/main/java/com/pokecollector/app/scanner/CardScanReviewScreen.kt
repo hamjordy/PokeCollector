@@ -98,14 +98,16 @@ fun CardScanReviewScreen(
                 style = MaterialTheme.typography.bodySmall
             )
 
-            Button(
-                onClick = {
-                    result.candidates.firstOrNull { it.printingId == selectedPrintingId }
-                        ?.let(onCandidateConfirmed)
-                },
-                enabled = selectedPrintingId != null && result.candidates.any { it.printingId == selectedPrintingId },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Bevestig gekozen kaart") }
+            if (result.candidates.isNotEmpty()) {
+                Button(
+                    onClick = {
+                        result.candidates.firstOrNull { it.printingId == selectedPrintingId }
+                            ?.let(onCandidateConfirmed)
+                    },
+                    enabled = selectedPrintingId != null && result.candidates.any { it.printingId == selectedPrintingId },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Bevestig gekozen kaart") }
+            }
             TextButton(onClick = onManualSearch, modifier = Modifier.fillMaxWidth()) {
                 Text("Niet de juiste kaart? Handmatig zoeken")
             }
