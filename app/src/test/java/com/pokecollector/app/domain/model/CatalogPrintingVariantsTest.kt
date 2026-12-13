@@ -16,25 +16,31 @@ class CatalogPrintingVariantsTest {
             variants.map { it.finish }.toSet()
         )
         assertEquals(3, variants.size)
+        assertTrue(variants.all { it.edition == CardEdition.UNKNOWN })
     }
 
     @Test
-    fun keepsFirstEditionAndPromoFlagsAsSeparateVariantMetadata() {
+    fun retainsFirstEditionAndPromoFlagsWithoutInventingTheirPairing() {
         val variants = CatalogPrintingVariants.parse(
             """{"normal":true,"holo":true,"firstEdition":true,"wPromo":true}"""
         )
 
         assertEquals(2, variants.size)
-        assertTrue(variants.all { it.edition == CardEdition.FIRST_EDITION })
-        assertTrue(variants.all { it.label.contains("W-Promo") })
+        assertTrue(variants.all { it.edition == CardEdition.UNKNOWN })
+        assertTrue(variants.all { it.label.contains("1st Edition gemeld") })
+        assertTrue(variants.all { it.label.contains("W-Promo gemeld") })
+        assertTrue(variants.any { it.finish == CardFinish.NON_HOLO })
+        assertTrue(variants.any { it.finish == CardFinish.HOLO })
     }
 
     @Test
-    fun doesNotInventUnlimitedWhenFirstEditionFlagIsAbsent() {
-        val variants = CatalogPrintingVariants.parse("""{"holo":true}""")
+    fun doesNotInventUnlimitedOrFirstEditionAsExactPrinting() {
+        val variants = CatalogPrintingVariants.parse(
+            """{"holo":true,"firstEdition":true}"""
+        )
 
         assertEquals(CardEdition.UNKNOWN, variants.single().edition)
-        assertEquals(CardFinish.HOLO, variants.single().finish)
+        assertTrue(variants.single().label.contains("1st Edition gemeld"))
     }
 
     @Test
