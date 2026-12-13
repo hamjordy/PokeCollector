@@ -106,6 +106,15 @@ class CardCorpusAdapterTests(unittest.TestCase):
         mapped = self.adapter._card(card, 0)
         self.assertEqual(len(mapped["candidates"]), 5)
 
+    def test_rejects_malformed_card_instead_of_silently_dropping_it(self):
+        with self.assertRaisesRegex(RuntimeError, "malformed card entry"):
+            self.adapter._cards([{"candidates": []}, "not-an-object"])
+
+    def test_maps_all_valid_detected_cards(self):
+        mapped = self.adapter._cards([{"candidates": []}, {"candidates": []}])
+        self.assertEqual(len(mapped), 2)
+        self.assertTrue(all(card["requires_confirmation"] for card in mapped))
+
     def test_rejects_malformed_candidate_entries(self):
         card = {"candidates": ["not-an-object"]}
         with self.assertRaisesRegex(RuntimeError, "unexpected shape"):
