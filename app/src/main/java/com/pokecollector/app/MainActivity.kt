@@ -468,19 +468,12 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                             }
                         }
                     }
-                    val selectedCards = catalogCards.filter { card ->
-                        val query = searchQuery.trim()
-                        val matchesQuery = query.isNotBlank() && (
-                            card.name.contains(query, ignoreCase = true) ||
-                                card.localId.contains(query, ignoreCase = true) ||
-                                card.cardId.contains(query, ignoreCase = true) ||
-                                card.setId.contains(query, ignoreCase = true)
-                        )
-                        val matchesSelectedSet = selectedCatalogSetId != null &&
-                            card.languageCode == selectedCatalogLanguageCode &&
-                            card.setId == selectedCatalogSetId
-                        (matchesQuery && card.languageCode == selectedCatalogLanguageCode) || matchesSelectedSet
-                    }
+                    val selectedCards = CatalogCardSearch.filter(
+                        cards = catalogCards,
+                        query = searchQuery,
+                        languageCode = selectedCatalogLanguageCode,
+                        selectedSetId = selectedCatalogSetId
+                    )
                     if (selectedCatalogSetId != null || searchQuery.isNotBlank()) {
                         Text(
                             if (searchQuery.isNotBlank() && selectedCatalogSetId == null)
