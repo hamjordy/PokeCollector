@@ -38,8 +38,10 @@ object CollectionCalculator {
     ): CollectionOverview {
         require(currencyCode.matches(Regex("[A-Z]{3}")))
 
+        // Collection valuation uses asking prices only. Realized sales remain
+        // separate observations and must never silently inflate/replace asks.
         val matchingPrices = prices
-            .filter { it.currencyCode == currencyCode }
+            .filter { it.currencyCode == currencyCode && it.basis.equals("ASKING", ignoreCase = true) }
             .groupBy { it.printingId }
             .mapValues { (_, observations) ->
                 observations.maxByOrNull { it.observedAtEpochMillis }!!.amount
