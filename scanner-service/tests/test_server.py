@@ -1,8 +1,13 @@
 import base64
+import http.client
+import json
+import os
+import threading
 import unittest
+from unittest.mock import patch
 
 import src.server as scanner_server
-from src.server import MAX_IMAGE_BYTES, RATE_LIMIT_REQUESTS, _rate_events, allow_request, image_dimensions, validate_image
+from src.server import BoundedThreadingHTTPServer, Handler, MAX_IMAGE_BYTES, RATE_LIMIT_REQUESTS, _rate_events, allow_request, image_dimensions, validate_image
 
 
 class ImageValidationTests(unittest.TestCase):
@@ -67,6 +72,63 @@ class ImageValidationTests(unittest.TestCase):
         image = b"\xff\xd8\xff" + b"x" * MAX_IMAGE_BYTES
         with self.assertRaisesRegex(ValueError, "8 MiB"):
             validate_image("image/jpeg", base64.b64encode(image).decode())
+
+
+class ScannerHttpSafetyTests(unittest.TestCase):
+    def setUp(self):
+        self.httpd = BoundedThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread.start()
+        self.port = self.httpd.server_address[1]
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.thread.join(timeout=2)
+
+    def request(self, method, path, body=None, headers=None):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
+        connection.request(method, path, body=body, headers=headers or {})
+        response = connection.getresponse()
+        payload = response.read()
+        status = response.status
+        connection.close()
+        return status, json.loads(payload) if payload else None
+
+    def test_health_never_claims_inference_ready(self):
+        status, payload = self.request("GET", "/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload, {"status": "ok", "inference_ready": False})
+
+    def test_valid_scan_stays_disabled_without_loading_adapter(self):
+        png = (
+            b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00\\x00\\x00\\x0dIHDR"
+            + (640).to_bytes(4, "big") + (480).to_bytes(4, "big")
+        )
+        body = json.dumps({
+            "mime_type": "image/png",
+            "image_base64": base64.b64encode(png).decode("ascii"),
+        })
+        with patch.dict(os.environ, {"SCANNER_API_TOKEN": "test-token"}, clear=False):
+            with patch.dict(os.environ, {"SCANNER_INFERENCE_ENABLED": "false"}):
+                with patch.object(scanner_server, "_adapter", None):
+                    with patch.object(scanner_server, "CardCorpusAdapter") as adapter_factory:
+                        status, payload = self.request(
+                            "POST", "/v1/scan", body,
+                            {"Authorization": "Bearer test-token", "Content-Type": "application/json"},
+                        )
+                        self.assertEqual(status, 503)
+                        self.assertEqual(payload["error"], "inference_not_configured")
+                        adapter_factory.assert_not_called()
+                        self.assertIsNone(scanner_server._adapter)
+
+    def test_scan_rejects_missing_authentication(self):
+        status, payload = self.request(
+            "POST", "/v1/scan", "{}",
+            {"Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 401)
+        self.assertEqual(payload["error"], "unauthorized")
 
 
 if __name__ == "__main__":
