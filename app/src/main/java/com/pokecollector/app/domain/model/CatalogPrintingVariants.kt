@@ -21,7 +21,7 @@ object CatalogPrintingVariants {
         // Avoid org.json here: Android's local JVM test stubs throw at runtime.
         fun flag(name: String): Boolean {
             val pattern = Regex(
-                "\\"" + Regex.escape(name) + "\\"\\s*:\\s*true(?:\\s*[,}])",
+                "\"" + Regex.escape(name) + "\"\\s*:\\s*true(?:\\s*[,}])",
                 RegexOption.IGNORE_CASE
             )
             return pattern.containsMatchIn(json)
