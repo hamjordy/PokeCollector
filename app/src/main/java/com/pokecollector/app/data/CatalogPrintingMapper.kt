@@ -28,9 +28,10 @@ object CatalogPrintingMapper {
         val language = languageFor(card.languageCode)
         return CatalogPrintingVariants.parse(card.variantsJson).map { variant ->
             CardPrinting(
-                id = listOf(card.languageCode, card.cardId, variant.identity).joinToString(":"),
+                id = "tcgdex:${card.languageCode}:${card.cardId}:" + variant.identity.lowercase()
+                    .replace(Regex("[^a-z0-9]+"), "-").trim('-'),
                 cardName = card.name,
-                setId = card.setId,
+                setId = "${card.languageCode}:${card.setId}",
                 setName = set.name,
                 collectorNumber = card.localId,
                 language = language,
