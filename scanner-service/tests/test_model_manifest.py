@@ -39,6 +39,13 @@ class ModelManifestTests(unittest.TestCase):
         self.assertEqual(result["verified_files"], 1)
         self.assertEqual(result["revision"], self.manifest["revision"])
 
+    def test_rejects_duplicate_json_keys(self):
+        self.manifest_path.write_text(
+            '{"schema_version":1,"schema_version":1}', encoding="utf-8"
+        )
+        with self.assertRaisesRegex(ModelManifestError, "duplicate JSON key"):
+            verify_model_manifest(self.manifest_path, self.root)
+
     def test_rejects_missing_file(self):
         self.manifest["files"][0]["path"] = "missing.bin"
         self.write_manifest()
