@@ -46,7 +46,10 @@ class CatalogPrintingMapperTest {
 
     @Test
     fun preservesLanguageAsPartOfPrintingIdentity() {
-        val english = CatalogPrintingMapper.toPrintings(card("en"), set("en")).single()
+        val english = CatalogPrintingMapper.toPrintings(
+            card("en", """{"normal":true}"""),
+            set("en")
+        ).single()
         val japanese = CatalogPrintingMapper.toPrintings(
             card("ja", """{"holo":true}"""),
             set("ja")
