@@ -56,6 +56,14 @@ class ModelManifestTests(unittest.TestCase):
         with self.assertRaises(ModelManifestError):
             verify_model_manifest(self.manifest_path, self.root)
 
+    def test_rejects_windows_and_absolute_paths(self):
+        for unsafe_path in (r"..\\outside.bin", r"folder\\..\\outside.bin", r"C:\\outside.bin", "/outside.bin"):
+            with self.subTest(path=unsafe_path):
+                self.manifest["files"][0]["path"] = unsafe_path
+                self.write_manifest()
+                with self.assertRaises(ModelManifestError):
+                    verify_model_manifest(self.manifest_path, self.root)
+
     def test_rejects_mutable_or_invalid_revision(self):
         self.manifest["revision"] = "main"
         self.write_manifest()
