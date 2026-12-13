@@ -63,6 +63,7 @@ import com.pokecollector.app.domain.model.CollectionCopy
 import com.pokecollector.app.domain.model.MarketPriceObservation
 import com.pokecollector.app.domain.model.WishlistEntry
 import com.pokecollector.app.domain.model.CatalogCoverageAuditor
+import com.pokecollector.app.domain.model.CatalogCardSearch
 import com.pokecollector.app.domain.model.CatalogPrintingVariants
 import kotlinx.coroutines.launch
 import java.util.UUID
