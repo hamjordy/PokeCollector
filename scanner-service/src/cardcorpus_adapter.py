@@ -129,6 +129,18 @@ class CardCorpusAdapter:
             "requires_confirmation": True,
         }
 
+    @classmethod
+    def _cards(cls, raw_cards: Any) -> list[dict[str, Any]]:
+        """Map every detected card or reject the whole malformed upstream response."""
+        if not isinstance(raw_cards, list):
+            raise RuntimeError("CardCorpus returned an unexpected cards list.")
+        cards: list[dict[str, Any]] = []
+        for index, card in enumerate(raw_cards):
+            if not isinstance(card, dict):
+                raise RuntimeError("CardCorpus returned a malformed card entry.")
+            cards.append(cls._card(card, index))
+        return cards
+
     def scan(self, image_bytes: bytes) -> dict[str, Any]:
         from PIL import Image, ImageOps
 
@@ -149,10 +161,6 @@ class CardCorpusAdapter:
             "engine_commit": CARD_CORPUS_COMMIT,
             "index_version": (self._manifest_info or {}).get("index_version"),
             "processing_ms": round((time.monotonic() - started) * 1000),
-            "cards": [
-                self._card(card, index)
-                for index, card in enumerate(result["cards"])
-                if isinstance(card, dict)
-            ],
+            "cards": self._cards(result["cards"]),
             "warnings": ["All matches require user confirmation; similarity is not a probability."],
         }
