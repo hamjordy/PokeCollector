@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +59,7 @@ fun ScannerCaptureScreen(
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var capturing by remember { mutableStateOf(false) }
+    var showLocalCaptureNotice by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -64,6 +67,24 @@ fun ScannerCaptureScreen(
 
     DisposableEffect(Unit) {
         onDispose { cameraProvider?.unbindAll() }
+    }
+
+    if (showLocalCaptureNotice) {
+        AlertDialog(
+            onDismissRequest = { showLocalCaptureNotice = false },
+            title = { Text("Foto vastgelegd — niet verzonden") },
+            text = {
+                Text(
+                    "Je kaartfoto is niet naar een server geüpload en niet aan je collectie toegevoegd. " +
+                        "Het tijdelijke fotobestand is verwijderd. Kaartherkenning is in deze versie nog niet actief."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showLocalCaptureNotice = false }) {
+                    Text("Begrepen")
+                }
+            }
+        )
     }
 
     Column(
@@ -130,9 +151,10 @@ fun ScannerCaptureScreen(
                             override fun onImageSaved(result: ImageCapture.OutputFileResults) {
                                 try {
                                     val bytes = photoFile.readBytes()
-                                    if (bytes.isNotEmpty()) onImageCaptured(
-                                        CapturedCardImage(bytes = bytes, mimeType = "image/jpeg")
-                                    )
+                                    if (bytes.isNotEmpty()) {
+                                        onImageCaptured(CapturedCardImage(bytes = bytes, mimeType = "image/jpeg"))
+                                        showLocalCaptureNotice = true
+                                    }
                                     else cameraError = "De gemaakte foto was leeg."
                                 } catch (error: Exception) {
                                     cameraError = error.message ?: "Foto kon niet worden gelezen."
