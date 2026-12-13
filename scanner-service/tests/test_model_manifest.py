@@ -70,6 +70,13 @@ class ModelManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ModelManifestError, "40-character"):
             verify_model_manifest(self.manifest_path, self.root)
 
+    def test_rejects_revision_that_does_not_match_pinned_commit(self):
+        with self.assertRaisesRegex(ModelManifestError, "does not match the pinned"):
+            verify_model_manifest(
+                self.manifest_path, self.root,
+                expected_revision="0" * 40,
+            )
+
     def test_rejects_empty_file_list(self):
         self.manifest["files"] = []
         self.write_manifest()
