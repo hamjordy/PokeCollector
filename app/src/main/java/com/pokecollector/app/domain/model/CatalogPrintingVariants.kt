@@ -6,27 +6,26 @@ data class CatalogPrintingVariant(
     val label: String
 ) {
     val identity: String
-        get() = listOf(finish.name, edition.name, label)
-            .joinToString("|")
+        get() = listOf(finish.name, edition.name, label).joinToString("|")
 }
 
 /**
- * Converts TCGdex variant flags into conservative collection choices.
- *
- * The source exposes finish, first-edition and promo flags independently. It
- * does not establish which finish belongs to which edition/promo combination,
- * so this parser never invents those relationships.
+ * TCGdex reports finish and edition/promo flags independently. Preserve that
+ * metadata without inventing exact combinations between those dimensions.
  */
 object CatalogPrintingVariants {
     fun parse(variantsJson: String?): List<CatalogPrintingVariant> {
         val json = variantsJson?.takeIf { it.isNotBlank() }
             ?: return unknownVariant()
 
-        val parsed = runCatching { org.json.JSONObject(json) }.getOrNull()
-            ?: return unknownVariant()
-
-        fun flag(name: String): Boolean =
-            parsed.opt(name) == true
+        // Avoid org.json here: Android's local JVM test stubs throw at runtime.
+        fun flag(name: String): Boolean {
+            val pattern = Regex(
+                "\\\"\${Regex.escape(name)}\\\"\\s*:\\s*true(?:\\s*[,}])",
+                RegexOption.IGNORE_CASE
+            )
+            return pattern.containsMatchIn(json)
+        }
 
         val finishes = buildList {
             if (flag("normal")) add(CardFinish.NON_HOLO)
@@ -40,22 +39,20 @@ object CatalogPrintingVariants {
         }
 
         return finishes.map { finish ->
-            val finishLabel = finish.label()
-            val label = (listOf(finishLabel).filter { it.isNotBlank() } + metadata)
+            val label = (listOf(finish.label()).filter { it.isNotBlank() } + metadata)
                 .joinToString(" • ")
                 .ifBlank { "Variant onbekend" }
-
             CatalogPrintingVariant(
                 finish = finish,
-                // The independent source flags do not prove an exact pairing.
                 edition = CardEdition.UNKNOWN,
                 label = label
             )
         }.distinctBy { it.identity }
     }
 
-    private fun unknownVariant() =
-        listOf(CatalogPrintingVariant(CardFinish.UNKNOWN, CardEdition.UNKNOWN, "Variant onbekend"))
+    private fun unknownVariant() = listOf(
+        CatalogPrintingVariant(CardFinish.UNKNOWN, CardEdition.UNKNOWN, "Variant onbekend")
+    )
 
     private fun CardFinish.label(): String = when (this) {
         CardFinish.NON_HOLO -> "Normaal"
