@@ -469,16 +469,32 @@ private fun PokéCollectorHome(repository: CollectorRepository, catalogDao: com.
                         }
                     }
                     val selectedCards = catalogCards.filter { card ->
-                        card.languageCode == selectedCatalogLanguageCode && card.setId == selectedCatalogSetId &&
-                            (searchQuery.isBlank() || card.name.contains(searchQuery.trim(), ignoreCase = true) ||
-                                card.localId.contains(searchQuery.trim(), ignoreCase = true) ||
-                                card.cardId.contains(searchQuery.trim(), ignoreCase = true))
+                        val query = searchQuery.trim()
+                        val matchesQuery = query.isNotBlank() && (
+                            card.name.contains(query, ignoreCase = true) ||
+                                card.localId.contains(query, ignoreCase = true) ||
+                                card.cardId.contains(query, ignoreCase = true) ||
+                                card.setId.contains(query, ignoreCase = true)
+                        )
+                        val matchesSelectedSet = selectedCatalogSetId != null &&
+                            card.languageCode == selectedCatalogLanguageCode &&
+                            card.setId == selectedCatalogSetId
+                        (matchesQuery && card.languageCode == selectedCatalogLanguageCode) || matchesSelectedSet
                     }
-                    if (selectedCatalogSetId != null) {
-                        Text("KAARTEN IN GESELECTEERDE SET", color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (selectedCatalogSetId != null || searchQuery.isNotBlank()) {
+                        Text(
+                            if (searchQuery.isNotBlank() && selectedCatalogSetId == null)
+                                "ZOEKRESULTATEN IN ALLE LOKAAL OPGESLAGEN KAARTEN"
+                            else "KAARTEN IN GESELECTEERDE SET",
+                            color = CollectorMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                        )
                         if (selectedCards.isEmpty()) {
-                            Text(if (catalogCards.any { it.languageCode == selectedCatalogLanguageCode && it.setId == selectedCatalogSetId })
-                                "Geen kaarten gevonden voor deze zoekopdracht." else "Nog geen kaarten geladen voor deze set.", color = CollectorMuted, fontSize = 12.sp)
+                            Text(
+                                if (searchQuery.isNotBlank())
+                                    "Geen lokaal opgeslagen kaarten gevonden. Laad eerst de kaartlijsten van sets in deze taal."
+                                else "Nog geen kaarten geladen voor deze set.",
+                                color = CollectorMuted, fontSize = 12.sp
+                            )
                         } else {
                             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(selectedCards, key = { it.languageCode + "-" + it.cardId }) { card ->
