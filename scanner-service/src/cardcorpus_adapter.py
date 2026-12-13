@@ -62,7 +62,9 @@ class CardCorpusAdapter:
         manifest_path = os.environ.get("CARD_CORPUS_MANIFEST_PATH", "")
         if not manifest_path:
             raise RuntimeError("CARD_CORPUS_MANIFEST_PATH is required before model loading.")
-        self._manifest_info = verify_model_manifest(manifest_path, self.weights_path)
+        self._manifest_info = verify_model_manifest(
+            manifest_path, self.weights_path, expected_revision=CARD_CORPUS_COMMIT
+        )
         requested_device = os.environ.get("CARD_CORPUS_DEVICE", "auto")
         device = self._select_device(requested_device, torch.cuda.is_available())
         return Scanner.load(self.weights_path, device=device)
