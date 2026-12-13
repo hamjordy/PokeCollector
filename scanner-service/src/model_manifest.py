@@ -47,7 +47,9 @@ def verify_model_manifest(
             manifest_file.read_text(encoding="utf-8"),
             object_pairs_hook=_reject_duplicate_keys,
         )
-    except (OSError, UnicodeError, json.JSONDecodeError, ModelManifestError) as exc:
+    except ModelManifestError:
+        raise
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ModelManifestError("Manifest cannot be read as valid JSON.") from exc
 
     if not isinstance(manifest, dict) or manifest.get("schema_version") != 1:
