@@ -102,7 +102,7 @@ class ScannerHttpSafetyTests(unittest.TestCase):
 
     def test_valid_scan_stays_disabled_without_loading_adapter(self):
         png = (
-            b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00\\x00\\x00\\x0dIHDR"
+            b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\x0dIHDR"
             + (640).to_bytes(4, "big") + (480).to_bytes(4, "big")
         )
         body = json.dumps({
