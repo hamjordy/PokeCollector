@@ -18,8 +18,12 @@ class ModelManifestError(RuntimeError):
     """The local model/index snapshot is missing or cannot be trusted."""
 
 
-def verify_model_manifest(manifest_path: str | Path, assets_root: str | Path) -> dict[str, Any]:
-    """Verify immutable snapshot metadata and every file digest under assets_root."""
+def verify_model_manifest(
+    manifest_path: str | Path,
+    assets_root: str | Path,
+    expected_revision: str | None = None,
+) -> dict[str, Any]:
+    """Verify pinned snapshot metadata and every file digest under assets_root."""
     manifest_file = Path(manifest_path)
     root = Path(assets_root).resolve()
 
@@ -40,6 +44,8 @@ def verify_model_manifest(manifest_path: str | Path, assets_root: str | Path) ->
     revision = manifest.get("revision")
     if not isinstance(revision, str) or not _REVISION.fullmatch(revision):
         raise ModelManifestError("Manifest revision must be an immutable 40-character commit.")
+    if expected_revision is not None and revision != expected_revision:
+        raise ModelManifestError("Manifest revision does not match the pinned upstream commit.")
     index_version = manifest.get("index_version")
     if not isinstance(index_version, str) or not index_version.strip():
         raise ModelManifestError("Manifest index_version is required.")
